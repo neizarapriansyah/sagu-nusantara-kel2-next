@@ -501,7 +501,7 @@ section[id] {
 
 .tentang-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 32px;
     align-items: stretch; /* biar tinggi kartu berbeda-beda disamakan */
 }
