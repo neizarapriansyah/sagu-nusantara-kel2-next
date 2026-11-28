@@ -194,9 +194,9 @@
     min-width: 0;
     font-size: .88rem;
     color: var(--brown-soft);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
 }
 
 /* kotak kecil buat nambah opsi dropdown baru */

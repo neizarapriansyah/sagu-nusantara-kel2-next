@@ -10,6 +10,7 @@ export type AdminField = {
   type: "text" | "textarea" | "list" | "select" | "image" | "number";
   required?: boolean;
   wide?: boolean;
+  readOnly?: boolean;
   rows?: number;
   hint?: string;
   // maxSize = ukuran maksimal gambar (px) setelah diupload
@@ -81,7 +82,7 @@ export const MODULES: Record<CollectionKey, AdminModule> = {
     ...base("processingSteps"),
     singular: "tahap",
     fields: [
-      { name: "title", label: "Nama tahap", type: "text", required: true, wide: true },
+      { name: "title", label: "Nama tahap", type: "text", required: true, wide: true, readOnly: true },
       { name: "icon", label: "Ikon lingkaran", type: "image", required: true, maxSize: 300, hint: "Ikon kecil, paling bagus SVG / PNG transparan." },
       { name: "image", label: "Foto tahap", type: "image", required: true, maxSize: 1200, hint: "Foto yang tampil di samping penjelasan." },
       { name: "description", label: "Penjelasan", type: "textarea", required: true, wide: true, rows: 6 },
@@ -90,7 +91,7 @@ export const MODULES: Record<CollectionKey, AdminModule> = {
       { key: "order", label: "No", type: "order" },
       { key: "icon", label: "Ikon", type: "thumb", round: true },
       { key: "title", label: "Tahap" },
-      { key: "description", label: "Penjelasan", type: "clip" },
+      { key: "description", label: "Penjelasan" },
     ],
   },
 
