@@ -135,7 +135,7 @@ export default function FaktaSection({ facts }: FaktaSectionProps) {
           </p>
 
           <div className="fakta-bottom">
-            <div className="fakta-vote">
+            {/* <div className="fakta-vote">
               <VoteButton
                 icon="/assets/icons/like.png"
                 label="Suka fakta ini"
@@ -154,7 +154,7 @@ export default function FaktaSection({ facts }: FaktaSectionProps) {
                 disabled={kosong}
                 onClick={() => pilih("dislike")}
               />
-            </div>
+            </div> */}
 
             <div className="fakta-nav">
               <button

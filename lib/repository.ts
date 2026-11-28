@@ -14,7 +14,7 @@ import {
 import { ApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { replaceAllData } from "@/lib/seed";
-import type { ActivityLog, AdminItem, CollectionKey, FoodOptionKey, FoodOptions, SaguData, Settings } from "@/lib/types";
+import type { ActivityLog, AdminItem, CollectionKey, FoodOptionKey, FoodOptions, QuizStat, SaguData, Settings } from "@/lib/types";
 import { isDataUrl, persistImages, pruneUploads, removeUpload } from "@/lib/uploads";
 import { uid } from "@/lib/util";
 
@@ -78,8 +78,10 @@ export async function getSettings(): Promise<Settings> {
   return { ...DEFAULT_DATA.settings, ...stored };
 }
 
-// seluruh data website, dipakai halaman utama dan dashboard
-export async function getSaguData(): Promise<SaguData> {
+// seluruh data website, dipakai halaman utama dan dashboard.
+// withStats: true hanya untuk dashboard admin (rekap jawaban quiz ikut ditempel ke tiap soal).
+// export JSON tidak memakainya, supaya file export tetap bisa di-import lagi.
+export async function getSaguData(opts: { withStats?: boolean } = {}): Promise<SaguData> {
   await ensureSeeded();
   const [aboutCards, processingSteps, foods, regions, facts, quizzes, foodOptions, settings] = await Promise.all([
     getCollection("aboutCards"),
@@ -92,6 +94,11 @@ export async function getSaguData(): Promise<SaguData> {
     getSettings(),
   ]);
 
+  const stats = opts.withStats ? await getQuizStats() : {};
+  const quizzesWithStats = opts.withStats
+    ? quizzes.map((q) => ({ ...q, ...(stats[q.id] ?? { benar: 0, salah: 0, benarPertama: 0, pengunjung: 0 }) }))
+    : quizzes;
+
   return {
     aboutCards: aboutCards as unknown as SaguData["aboutCards"],
     processingSteps: processingSteps as unknown as SaguData["processingSteps"],
@@ -99,7 +106,7 @@ export async function getSaguData(): Promise<SaguData> {
     foodOptions,
     regions: regions as unknown as SaguData["regions"],
     facts: facts as unknown as SaguData["facts"],
-    quizzes: quizzes as unknown as SaguData["quizzes"],
+    quizzes: quizzesWithStats as unknown as SaguData["quizzes"],
     settings,
   };
 }
@@ -165,6 +172,8 @@ export async function deleteItem(key: CollectionKey, id: string) {
   if (!old) throw new ApiError(404, "Data ini sudah tidak ada, mungkin sudah dihapus.");
 
   await delegate(key).delete({ where: { id } });
+  // rekaman jawaban soal yang dihapus ikut dibersihkan
+  if (key === "quizzes") await prisma.quizAnswer.deleteMany({ where: { quizId: id } });
   for (const f of def.fields) removeUpload(old[f.prop]);
   await logActivity("Hapus", def.title, `${itemLabel(old)} dihapus`);
 }
@@ -292,7 +301,7 @@ export async function exportData(): Promise<SaguData> {
 export async function importData(raw: unknown, fileName: string): Promise<SaguData> {
   // normalizeImport dijalankan dulu: file JSON yang rusak ditolak sebelum data lama disentuh
   await replaceAllData(normalizeImport(raw));
-  const data = await getSaguData();
+  const data = await getSaguData({ withStats: true });
   pruneUploads(JSON.stringify(data));
   await logActivity("Import", "Data", `Konten diimpor dari ${fileName}`);
   return data;
@@ -300,8 +309,45 @@ export async function importData(raw: unknown, fileName: string): Promise<SaguDa
 
 export async function resetData(): Promise<SaguData> {
   await replaceAllData(DEFAULT_DATA);
-  const data = await getSaguData();
+  const data = await getSaguData({ withStats: true });
   pruneUploads(JSON.stringify(data));
   await logActivity("Reset", "Database", "Data dikembalikan ke kondisi awal");
   return data;
+}
+
+
+// Rekaman jawaban
+export async function recordQuizAnswer(input: unknown) {
+  const body = (input ?? {}) as Record<string, unknown>;
+  const quizId = String(body.quizId ?? "");
+  const visitorId = String(body.visitorId ?? "").slice(0, 64);
+  const chosen = String(body.chosen ?? "");
+  const attempt = Math.max(1, Math.min(4, Number(body.attempt) || 1));
+
+  if (!visitorId) throw new ApiError(400, "ID pengunjung kosong.");
+  if (!["A", "B", "C", "D"].includes(chosen)) throw new ApiError(400, "Jawaban harus A, B, C, atau D.");
+
+  // benar/salah dihitung di SERVER dari kunci jawaban, bukan dipercaya dari browser
+  const quiz = await prisma.quiz.findUnique({ where: { id: quizId } });
+  if (!quiz) throw new ApiError(404, "Soal tidak ditemukan.");
+
+  const isCorrect = quiz.correct === chosen;
+  await prisma.quizAnswer.create({ data: { quizId, visitorId, chosen, isCorrect, attempt } });
+  return { isCorrect };
+}
+
+export async function getQuizStats(): Promise<Record<string, QuizStat>> {
+  const [perJawaban, pertama, unik] = await Promise.all([
+    prisma.quizAnswer.groupBy({ by: ["quizId", "isCorrect"], _count: { _all: true } }),
+    prisma.quizAnswer.groupBy({ by: ["quizId"], where: { isCorrect: true, attempt: 1 }, _count: { _all: true } }),
+    prisma.quizAnswer.groupBy({ by: ["quizId", "visitorId"] }),
+  ]);
+
+  const stats: Record<string, QuizStat> = {};
+  const ambil = (id: string) => (stats[id] ??= { quizId: id, benar: 0, salah: 0, benarPertama: 0, pengunjung: 0 });
+
+  for (const r of perJawaban) ambil(r.quizId)[r.isCorrect ? "benar" : "salah"] = r._count._all;
+  for (const r of pertama) ambil(r.quizId).benarPertama = r._count._all;
+  for (const r of unik) ambil(r.quizId).pengunjung++;
+  return stats;
 }

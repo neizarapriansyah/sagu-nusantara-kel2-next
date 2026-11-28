@@ -574,6 +574,7 @@
 
 /* ---------- popup ---------- */
 .admin-root .admin-dialog {
+    margin: auto;
     width: min(780px, calc(100% - 24px));
     max-height: calc(100dvh - 24px);
     padding: 0;

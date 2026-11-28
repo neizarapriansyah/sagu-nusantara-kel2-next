@@ -115,3 +115,16 @@ model AppMeta {
 
   @@map("app_meta")
 }
+
+model QuizAnswer {
+  id        Int      @id @default(autoincrement())
+  quizId    String   @map("quiz_id")
+  visitorId String   @map("visitor_id")
+  chosen    String              // "A" | "B" | "C" | "D"
+  isCorrect Boolean  @map("is_correct")
+  attempt   Int      @default(1) // percobaan ke-berapa di soal itu
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([quizId])
+  @@map("quiz_answers")
+}

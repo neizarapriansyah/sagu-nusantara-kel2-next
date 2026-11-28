@@ -110,3 +110,11 @@ export type ActivityLog = {
   detail: string;
   time: string;
 };
+
+export type QuizStat = {
+  quizId: string;
+  benar: number;          // Total jawaban benar
+  salah: number;          // Total jawaban salah
+  benarPertama: number;   // benar 
+  pengunjung: number;     // jumlah pengunjung unik yang menjawab soal ini
+};

@@ -151,22 +151,22 @@ export const MODULES: Record<CollectionKey, AdminModule> = {
       { key: "order", label: "No", type: "order" },
       { key: "image", label: "Gambar", type: "thumb", wide: true },
       { key: "text", label: "Fakta", type: "clip", max: 110 },
-      {
-        key: "likes",
-        label: "Reaksi",
-        format: (f) => (
-          <span className="reactions">
-            <span className="reaction">
-              <img src="/assets/icons/like.png" alt="Like" />
-              {Number(f.likes) || 0}
-            </span>
-            <span className="reaction">
-              <img src="/assets/icons/dislike.png" alt="Dislike" />
-              {Number(f.dislikes) || 0}
-            </span>
-          </span>
-        ),
-      },
+      // {
+      //   key: "likes",
+      //   label: "Reaksi",
+      //   format: (f) => (
+      //     <span className="reactions">
+      //       <span className="reaction">
+      //         <img src="/assets/icons/like.png" alt="Like" />
+      //         {Number(f.likes) || 0}
+      //       </span>
+      //       <span className="reaction">
+      //         <img src="/assets/icons/dislike.png" alt="Dislike" />
+      //         {Number(f.dislikes) || 0}
+      //       </span>
+      //     </span>
+      //   ),
+      // },
     ],
   },
 
@@ -193,6 +193,25 @@ export const MODULES: Record<CollectionKey, AdminModule> = {
             {String(q["option" + q.correct] ?? "")}
           </>
         ),
+      },
+      {
+        key: "benar",
+        label: "Rekap Jawaban",
+        format: (q) => {
+          const benar = Number(q.benar) || 0;
+          const salah = Number(q.salah) || 0;
+          const total = benar + salah;
+          return (
+            <span>
+              ✅ {benar} · ❌ {salah}
+              <br />
+              <small>
+                {Number(q.pengunjung) || 0} pengunjung · benar percobaan pertama {Number(q.benarPertama) || 0}
+                {total > 0 && ` · akurasi ${Math.round((benar / total) * 100)}%`}
+              </small>
+            </span>
+          );
+        },
       },
     ],
   },
