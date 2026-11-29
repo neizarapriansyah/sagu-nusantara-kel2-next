@@ -9,6 +9,13 @@ export default defineConfig({
     seed: "tsx prisma/seed.ts",
   },
   datasource: {
-    url: process.env.DIRECT_URL ?? process.env.DATABASE_URL ?? "",
+    url: [process.env.DIRECT_URL, process.env.DATABASE_URL].find((value) => {
+      if (!value) return false;
+      try {
+        return new URL(value).hostname === "db.prisma.io";
+      } catch {
+        return false;
+      }
+    }) ?? process.env.DIRECT_URL ?? process.env.DATABASE_URL ?? "",
   },
 });

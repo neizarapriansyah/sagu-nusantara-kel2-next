@@ -3,7 +3,19 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
 
 function createClient(): PrismaClient {
-  const url = new URL(process.env.DATABASE_URL ?? "");
+  // Be tolerant of .env files whose POOLED/DIRECT variables were reversed.
+  const databaseUrl = process.env.DATABASE_URL ?? "";
+  const directUrl = process.env.DIRECT_URL ?? "";
+  const pooledUrl = [databaseUrl, directUrl].find((value) => {
+    try {
+      return new URL(value).hostname.startsWith("pooled.");
+    } catch {
+      return false;
+    }
+  });
+  if (!pooledUrl) throw new Error("DATABASE_URL atau DIRECT_URL harus berisi connection string pooled Prisma Postgres.");
+
+  const url = new URL(pooledUrl);
   // jaga-jaga: parameter pgbouncer (dari connection string lama) tidak dikenal driver pg
   url.searchParams.delete("pgbouncer");
   return new PrismaClient({ adapter: new PrismaPg({ connectionString: url.toString() }) });
