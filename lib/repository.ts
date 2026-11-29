@@ -4,8 +4,6 @@
 import { DEFAULT_DATA } from "@/data/defaultData";
 import {
   COLLECTIONS,
-  COLLECTION_KEYS,
-  FOOD_OPTION_KEYS,
   SETTINGS_KEYS,
   cleanSettings,
   cleanValues,
@@ -26,7 +24,7 @@ import type {
   SaguData,
   Settings,
 } from "@/lib/types";
-import { isDataUrl, persistImages, pruneUploads, removeUpload } from "@/lib/uploads";
+import { persistImages, removeUpload } from "@/lib/uploads";
 import { hitungSkor, uid } from "@/lib/util";
 
 const MAX_ACTIVITY = 30;
@@ -141,6 +139,8 @@ export function createItem(key: CollectionKey, input: unknown): AdminItem {
 
 export function updateItem(key: CollectionKey, id: string, input: unknown): AdminItem {
   const def = COLLECTIONS[key];
+  if (def.readOnly) throw new ApiError(403, "Data di menu ini bersifat tetap dan tidak bisa diubah.");
+
   const old = getItem(key, id);
   if (!old) throw new ApiError(404, "Data ini sudah tidak ada, mungkin sudah dihapus.");
 
@@ -232,82 +232,6 @@ export function addFoodOption(
   const label = type === "penyajian" ? "jenis penyajian" : type;
   logActivity("Tambah", "Kuliner Sagu", `Opsi ${label} "${text}" ditambahkan`);
   return { value: text, created: true, options: getFoodOptions() };
-}
-
-// export, import, reset
-
-function angkaAwal(teks: string): number {
-  let total = 0;
-  for (const huruf of teks) total += huruf.charCodeAt(0);
-  return (total % 10) + 1;
-}
-
-// merapikan file JSON dari export (bisa juga dari versi UTS) sebelum ditulis ke database
-function normalizeImport(raw: unknown): SaguData {
-  if (!raw || typeof raw !== "object") throw new ApiError(400, "Format JSON tidak valid.");
-  const source = raw as Record<string, unknown>;
-
-  const missing = COLLECTION_KEYS.filter((k) => !Array.isArray(source[k]));
-  if (missing.length === COLLECTION_KEYS.length) {
-    throw new ApiError(400, "File tidak berisi data Sagu Nusantara (aboutCards, foods, dst).");
-  }
-
-  const data = {} as Record<string, unknown>;
-  for (const key of COLLECTION_KEYS) {
-    const def = COLLECTIONS[key];
-    // bagian yang hilang diisi data awal
-    const list = Array.isArray(source[key]) ? (source[key] as Row[]) : (DEFAULT_DATA[key] as unknown as Row[]);
-
-    data[key] = list.map((entry) => {
-      const item: Row = { id: typeof entry.id === "string" && entry.id ? entry.id : uid(def.prefix) };
-      for (const f of def.fields) {
-        const value = entry[f.prop];
-        if (f.kind === "list") item[f.prop] = toList(value);
-        else if (f.kind === "number") {
-          item[f.prop] = typeof value === "number" ? value : angkaAwal(String(item.id) + (f.prop === "likes" ? "suka" : "ga"));
-        } else {
-          const text = String(value ?? "");
-          // gambar data URL dari export lama disimpan jadi file
-          item[f.prop] = isDataUrl(text) ? persistImages({ v: text }).v : text;
-        }
-      }
-      return item;
-    });
-  }
-
-  const options = (source.foodOptions ?? {}) as Record<string, unknown>;
-  data.foodOptions = Object.fromEntries(
-    FOOD_OPTION_KEYS.map((k) => [k, Array.isArray(options[k]) ? toList(options[k]) : DEFAULT_DATA.foodOptions[k]]),
-  );
-
-  const settings = { ...DEFAULT_DATA.settings, ...((source.settings as object) ?? {}) } as Settings;
-  data.settings = persistImages(
-    Object.fromEntries(SETTINGS_KEYS.map(({ key }) => [key, String(settings[key] ?? "")])),
-  );
-
-  return data as unknown as SaguData;
-}
-
-export function exportData(): SaguData {
-  logActivity("Export", "Data", "Seluruh konten diekspor ke JSON");
-  return getSaguData();
-}
-
-export function importData(raw: unknown, fileName: string): SaguData {
-  // normalizeImport dijalankan dulu: file JSON yang rusak ditolak sebelum data lama disentuh
-  replaceAllData(getDb(), normalizeImport(raw));
-  const data = getSaguData();
-  pruneUploads(JSON.stringify(data));
-  logActivity("Import", "Data", `Konten diimpor dari ${fileName}`);
-  return data;
-}
-
-export function resetData(): SaguData {
-  replaceAllData(getDb(), DEFAULT_DATA);
-  const data = getSaguData();
-  pruneUploads(JSON.stringify(data));
-  logActivity("Reset", "Database", "Data dikembalikan ke kondisi awal");
-  return data;
 }
 
 // hasil quiz pengunjung

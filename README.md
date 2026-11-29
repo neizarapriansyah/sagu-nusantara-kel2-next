@@ -40,7 +40,7 @@ npm run db:migrate  # setelah mengubah prisma/schema.prisma; commit folder prism
 npx prisma studio   # lihat dan edit isi tabel lewat browser
 ```
 
-`db:seed` dan tombol Reset di dashboard mengosongkan data **semua anggota**, karena databasenya dipakai bersama.
+`db:seed` mengosongkan data **semua anggota**, karena databasenya dipakai bersama.
 
 ### Membuat database baru (cukup satu orang)
 
@@ -54,8 +54,9 @@ npx prisma studio   # lihat dan edit isi tabel lewat browser
 - Login: `/admin/login` (atau ikon gerigi di navbar). Akun bawaan sama seperti versi UTS:
   username `admin`, password `sagu123` (ganti lewat `ADMIN_USERNAME` / `ADMIN_PASSWORD` di `.env`).
 - Dashboard: `/admin/dashboard`, berpindah menu lewat `#hash` seperti versi UTS.
-- Fitur sama dengan versi UTS: CRUD semua konten, upload gambar (otomatis dikecilkan), tambah opsi
-  dropdown, urutan tahap proses, pengaturan website, ringkasan + aktivitas, export / import / reset JSON.
+- Fitur: CRUD konten, upload gambar (otomatis dikecilkan), tambah opsi dropdown, pengaturan website,
+  ringkasan + aktivitas, dan riwayat hasil quiz pengunjung.
+- Tahapan proses pengolahan bersifat tetap: hanya bisa dilihat, dan server menolak perubahan.
 - Gambar upload disimpan sebagai file di `storage/uploads/` **di laptop masing-masing** (tidak masuk database
   maupun Git), lalu dilayani lewat `/api/uploads/...`. Gambar yang di-upload anggota lain tidak akan tampil di laptopmu.
 - Sesi login memakai cookie httpOnly bertanda tangan (berlaku 8 jam). Ganti `SESSION_SECRET` saat deploy.
@@ -84,7 +85,7 @@ app/admin/
   login/page.tsx      halaman login
   dashboard/page.tsx  halaman dashboard (sesi dicek di server)
 app/api/
-  admin/...           route API admin (login, logout, data, collections, settings, import, dst)
+  admin/...           route API admin (login, logout, data, collections, settings, hasil quiz, dst)
   uploads/[name]      melayani gambar upload
 components/ (admin)
   AdminDashboard.tsx  AdminSidebar.tsx  AdminOverview.tsx  AdminModuleView.tsx  AdminSettingsView.tsx

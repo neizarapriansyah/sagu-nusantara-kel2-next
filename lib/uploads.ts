@@ -55,20 +55,6 @@ export function persistImages<T extends Record<string, unknown>>(values: T): T {
   return result as T;
 }
 
-// hapus semua file upload yang tidak disebut di teks "used" (dipanggil setelah import / reset,
-// karena seluruh data diganti dan file lama jadi tidak terpakai)
-export function pruneUploads(used: string) {
-  let files: string[] = [];
-  try {
-    files = fs.readdirSync(UPLOAD_DIR);
-  } catch {
-    return; // folder belum ada, tidak ada yang perlu dihapus
-  }
-  for (const name of files) {
-    if (SAFE_NAME.test(name) && !used.includes(name)) removeUpload(`${UPLOAD_URL_PREFIX}${name}`);
-  }
-}
-
 // hapus file upload yang sudah tidak dipakai (gambar bawaan di /assets tidak disentuh)
 export function removeUpload(url: unknown) {
   if (typeof url !== "string" || !url.startsWith(UPLOAD_URL_PREFIX)) return;

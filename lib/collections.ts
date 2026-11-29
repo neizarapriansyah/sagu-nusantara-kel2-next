@@ -17,6 +17,7 @@ export type CollectionDef = {
   prefix: string; // awalan id data baru
   noAdd?: boolean;
   noDelete?: boolean;
+  readOnly?: boolean; // data tetap, hanya bisa dilihat
   reorder?: boolean;
   fields: CollectionField[];
 };
@@ -36,7 +37,8 @@ export const COLLECTIONS: Record<CollectionKey, CollectionDef> = {
     table: "processing_steps",
     title: "Proses Pengolahan",
     prefix: "st",
-    reorder: false,
+    // tahapan proses bersifat tetap: tidak bisa ditambah, diubah, dihapus, maupun diurutkan
+    readOnly: true,
     noAdd: true,
     noDelete: true,
     fields: [str("title"), str("icon"), str("image"), str("description")],

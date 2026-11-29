@@ -10,7 +10,6 @@ export type AdminField = {
   type: "text" | "textarea" | "list" | "select" | "image" | "number";
   required?: boolean;
   wide?: boolean;
-  readOnly?: boolean;
   rows?: number;
   hint?: string;
   // maxSize = ukuran maksimal gambar (px) setelah diupload
@@ -38,6 +37,8 @@ export type AdminModule = {
   reorder?: boolean;
   noAdd?: boolean;
   noDelete?: boolean;
+  // menu yang isinya hanya bisa dilihat, tanpa form dan kolom aksi
+  readOnly?: boolean;
   fields: AdminField[];
   columns: AdminColumn[];
   // nilai awal form tambah data
@@ -59,7 +60,7 @@ export const regionOptions = (data: SaguData): string[] => {
 
 const base = (key: CollectionKey) => {
   const def = COLLECTIONS[key];
-  return { title: def.title, reorder: def.reorder, noAdd: def.noAdd, noDelete: def.noDelete };
+  return { title: def.title, reorder: def.reorder, noAdd: def.noAdd, noDelete: def.noDelete, readOnly: def.readOnly };
 };
 
 export const MODULES: Record<CollectionKey, AdminModule> = {
@@ -81,12 +82,7 @@ export const MODULES: Record<CollectionKey, AdminModule> = {
   processingSteps: {
     ...base("processingSteps"),
     singular: "tahap",
-    fields: [
-      { name: "title", label: "Nama tahap", type: "text", required: true, wide: true, readOnly: true },
-      { name: "icon", label: "Ikon lingkaran", type: "image", required: true, maxSize: 300, hint: "Ikon kecil, paling bagus SVG / PNG transparan." },
-      { name: "image", label: "Foto tahap", type: "image", required: true, maxSize: 1200, hint: "Foto yang tampil di samping penjelasan." },
-      { name: "description", label: "Penjelasan", type: "textarea", required: true, wide: true, rows: 6 },
-    ],
+    fields: [], // tidak punya form karena datanya tetap
     columns: [
       { key: "order", label: "No", type: "order" },
       { key: "icon", label: "Ikon", type: "thumb", round: true },

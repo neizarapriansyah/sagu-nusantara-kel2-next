@@ -97,6 +97,8 @@ export default function AdminModuleView({ mod, items, onAction }: AdminModuleVie
         )}
       </div>
 
+      {mod.readOnly && <p className="panel__note">Data di menu ini bersifat tetap dan tidak bisa diubah.</p>}
+
       {mod.reorder && (
         <p className="panel__note">
           Urutan di tabel ini sama dengan urutan tampil di website. Pakai tombol naik/turun untuk mengubahnya.
@@ -112,15 +114,17 @@ export default function AdminModuleView({ mod, items, onAction }: AdminModuleVie
                   {c.label}
                 </th>
               ))}
-              <th scope="col" className="data-table__actions">
-                Aksi
-              </th>
+              {!mod.readOnly && (
+                <th scope="col" className="data-table__actions">
+                  Aksi
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
             {rows.length === 0 ? (
               <tr className="data-table__empty">
-                <td colSpan={mod.columns.length + 1}>
+                <td colSpan={mod.columns.length + (mod.readOnly ? 0 : 1)}>
                   {items.length
                     ? "Tidak ada data yang cocok dengan pencarian."
                     : `Belum ada ${mod.singular}. Klik "Tambah ${mod.singular}" untuk membuat yang pertama.`}
@@ -137,54 +141,56 @@ export default function AdminModuleView({ mod, items, onAction }: AdminModuleVie
                         {cell(c, item, index)}
                       </td>
                     ))}
-                    <td className="data-table__actions" data-label="Aksi">
-                      <div className="row-actions">
-                        {canReorder && (
-                          <>
-                            <button
-                              type="button"
-                              className="icon-btn"
-                              data-action="up"
-                              data-id={item.id}
-                              aria-label={`Naikkan ${label}`}
-                              disabled={index === 0}
-                              onClick={() => onAction("up", item.id)}
-                            >
-                              {ICON.up}
-                            </button>
-                            <button
-                              type="button"
-                              className="icon-btn"
-                              data-action="down"
-                              data-id={item.id}
-                              aria-label={`Turunkan ${label}`}
-                              disabled={index === items.length - 1}
-                              onClick={() => onAction("down", item.id)}
-                            >
-                              {ICON.down}
-                            </button>
-                          </>
-                        )}
-                        <button
-                          type="button"
-                          className="btn btn--outline btn--xs"
-                          aria-label={`Edit ${label}`}
-                          onClick={() => onAction("edit", item.id)}
-                        >
-                          Edit
-                        </button>
-                        {!mod.noDelete && (
+                    {!mod.readOnly && (
+                      <td className="data-table__actions" data-label="Aksi">
+                        <div className="row-actions">
+                          {canReorder && (
+                            <>
+                              <button
+                                type="button"
+                                className="icon-btn"
+                                data-action="up"
+                                data-id={item.id}
+                                aria-label={`Naikkan ${label}`}
+                                disabled={index === 0}
+                                onClick={() => onAction("up", item.id)}
+                              >
+                                {ICON.up}
+                              </button>
+                              <button
+                                type="button"
+                                className="icon-btn"
+                                data-action="down"
+                                data-id={item.id}
+                                aria-label={`Turunkan ${label}`}
+                                disabled={index === items.length - 1}
+                                onClick={() => onAction("down", item.id)}
+                              >
+                                {ICON.down}
+                              </button>
+                            </>
+                          )}
                           <button
                             type="button"
-                            className="btn btn--danger btn--xs"
-                            aria-label={`Hapus ${label}`}
-                            onClick={() => onAction("delete", item.id)}
+                            className="btn btn--outline btn--xs"
+                            aria-label={`Edit ${label}`}
+                            onClick={() => onAction("edit", item.id)}
                           >
-                            Hapus
+                            Edit
                           </button>
-                        )}
-                      </div>
-                    </td>
+                          {!mod.noDelete && (
+                            <button
+                              type="button"
+                              className="btn btn--danger btn--xs"
+                              aria-label={`Hapus ${label}`}
+                              onClick={() => onAction("delete", item.id)}
+                            >
+                              Hapus
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 );
               })
