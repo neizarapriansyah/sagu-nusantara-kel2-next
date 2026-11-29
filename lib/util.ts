@@ -24,3 +24,6 @@ export function acak<T>(list: T[]): T[] {
 export function uid(prefix = "id"): string {
   return `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
+
+// skor quiz 0-100 = persentase soal yang dijawab benar di percobaan pertama.
+export const hitungSkor = (benar: number, total: number) => (total > 0 ? Math.round((benar / total) * 100) : 0);

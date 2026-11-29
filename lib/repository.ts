@@ -22,12 +22,12 @@ import type {
   CollectionKey,
   FoodOptionKey,
   FoodOptions,
-  QuizStat,
+  QuizResult,
   SaguData,
   Settings,
 } from "@/lib/types";
 import { isDataUrl, persistImages, pruneUploads, removeUpload } from "@/lib/uploads";
-import { uid } from "@/lib/util";
+import { hitungSkor, uid } from "@/lib/util";
 
 const MAX_ACTIVITY = 30;
 
@@ -81,16 +81,8 @@ export function getSettings(): Settings {
   return { ...DEFAULT_DATA.settings, ...stored };
 }
 
-// seluruh data website, dipakai halaman utama dan dashboard.
-// withStats: true hanya untuk dashboard admin (rekap jawaban quiz ikut ditempel ke tiap soal).
-// export JSON tidak memakainya, supaya file export tetap bisa di-import lagi.
-export function getSaguData(opts: { withStats?: boolean } = {}): SaguData {
-  let quizzes = getCollection("quizzes");
-  if (opts.withStats) {
-    const stats = getQuizStats();
-    quizzes = quizzes.map((q) => ({ ...q, ...(stats[q.id] ?? { benar: 0, salah: 0, benarPertama: 0, pengunjung: 0 }) }));
-  }
-
+// seluruh data website, dipakai halaman utama dan dashboard
+export function getSaguData(): SaguData {
   return {
     aboutCards: getCollection("aboutCards") as unknown as SaguData["aboutCards"],
     processingSteps: getCollection("processingSteps") as unknown as SaguData["processingSteps"],
@@ -98,7 +90,7 @@ export function getSaguData(opts: { withStats?: boolean } = {}): SaguData {
     foodOptions: getFoodOptions(),
     regions: getCollection("regions") as unknown as SaguData["regions"],
     facts: getCollection("facts") as unknown as SaguData["facts"],
-    quizzes: quizzes as unknown as SaguData["quizzes"],
+    quizzes: getCollection("quizzes") as unknown as SaguData["quizzes"],
     settings: getSettings(),
   };
 }
@@ -178,8 +170,6 @@ export function deleteItem(key: CollectionKey, id: string) {
   if (!old) throw new ApiError(404, "Data ini sudah tidak ada, mungkin sudah dihapus.");
 
   getDb().prepare(`DELETE FROM ${def.table} WHERE id = ?`).run(id);
-  // rekaman jawaban soal yang dihapus ikut dibersihkan
-  if (key === "quizzes") getDb().prepare("DELETE FROM quiz_answers WHERE quiz_id = ?").run(id);
   for (const f of def.fields) removeUpload(old[f.prop]);
   logActivity("Hapus", def.title, `${itemLabel(old)} dihapus`);
 }
@@ -306,7 +296,7 @@ export function exportData(): SaguData {
 export function importData(raw: unknown, fileName: string): SaguData {
   // normalizeImport dijalankan dulu: file JSON yang rusak ditolak sebelum data lama disentuh
   replaceAllData(getDb(), normalizeImport(raw));
-  const data = getSaguData({ withStats: true });
+  const data = getSaguData();
   pruneUploads(JSON.stringify(data));
   logActivity("Import", "Data", `Konten diimpor dari ${fileName}`);
   return data;
@@ -314,47 +304,57 @@ export function importData(raw: unknown, fileName: string): SaguData {
 
 export function resetData(): SaguData {
   replaceAllData(getDb(), DEFAULT_DATA);
-  const data = getSaguData({ withStats: true });
+  const data = getSaguData();
   pruneUploads(JSON.stringify(data));
   logActivity("Reset", "Database", "Data dikembalikan ke kondisi awal");
   return data;
 }
 
-// rekaman jawaban quiz
+// hasil quiz pengunjung
 
-export function recordQuizAnswer(input: unknown): { isCorrect: boolean } {
-  const body = (input ?? {}) as Record<string, unknown>;
-  const quizId = String(body.quizId ?? "");
-  const visitorId = String(body.visitorId ?? "").slice(0, 64);
-  const chosen = String(body.chosen ?? "");
-  const attempt = Math.max(1, Math.min(4, Number(body.attempt) || 1));
+const MAX_QUIZ_QUESTIONS = 100;
 
-  if (!visitorId) throw new ApiError(400, "ID pengunjung kosong.");
-  if (!["A", "B", "C", "D"].includes(chosen)) throw new ApiError(400, "Jawaban harus A, B, C, atau D.");
+// penghitungan per soal: benar = soal yang dijawab tepat di percobaan pertama, salah = soal yang
+// pernah salah (sekali atau berkali-kali tetap dihitung 1 soal), jadi benar + salah = jumlah soal.
+// pengunjung hanya mengirim jumlah benar & jumlah soal. salah dan skor dihitung di server dengan
+// rumus hitungSkor (persentase benar), jadi tidak bisa dikirim skor 100 dengan benar 0.
+export function saveQuizResult(input: unknown): QuizResult {
+  if (!input || typeof input !== "object") throw new ApiError(400, "Data yang dikirim tidak valid.");
+  const { correct, total } = input as Record<string, unknown>;
 
-  // benar/salah dihitung di server dari kunci jawaban, bukan dipercaya dari browser
-  const quiz = getItem("quizzes", quizId);
-  if (!quiz) throw new ApiError(404, "Soal tidak ditemukan.");
+  if (!Number.isInteger(total) || (total as number) < 1 || (total as number) > MAX_QUIZ_QUESTIONS) {
+    throw new ApiError(400, "Jumlah soal tidak valid.");
+  }
+  if (!Number.isInteger(correct) || (correct as number) < 0 || (correct as number) > (total as number)) {
+    throw new ApiError(400, "Jumlah jawaban benar tidak valid.");
+  }
 
-  const isCorrect = quiz.correct === chosen;
-  getDb()
-    .prepare("INSERT INTO quiz_answers (quiz_id, visitor_id, chosen, is_correct, attempt) VALUES (?, ?, ?, ?, ?)")
-    .run(quizId, visitorId, chosen, isCorrect ? 1 : 0, attempt);
-  return { isCorrect };
+  const totalQ = total as number;
+  const right = correct as number;
+  const result = {
+    correct: right,
+    wrong: totalQ - right,
+    score: hitungSkor(right, totalQ),
+    total: totalQ,
+    time: new Date().toISOString(),
+  };
+
+  const { lastInsertRowid } = getDb()
+    .prepare(
+      `INSERT INTO quiz_results (correct, wrong, score, total, created_at)
+       VALUES (@correct, @wrong, @score, @total, @time)`,
+    )
+    .run(result);
+  return { id: Number(lastInsertRowid), ...result };
 }
 
-// rekap per soal: jumlah benar, salah, benar di percobaan pertama, dan pengunjung unik
-export function getQuizStats(): Record<string, QuizStat> {
-  const rows = getDb()
-    .prepare(
-      `SELECT quiz_id AS quizId,
-              SUM(is_correct = 1) AS benar,
-              SUM(is_correct = 0) AS salah,
-              SUM(is_correct = 1 AND attempt = 1) AS benarPertama,
-              COUNT(DISTINCT visitor_id) AS pengunjung
-       FROM quiz_answers
-       GROUP BY quiz_id`,
-    )
-    .all() as QuizStat[];
-  return Object.fromEntries(rows.map((r) => [r.quizId, r]));
+export function getQuizResults(): QuizResult[] {
+  return getDb()
+    .prepare("SELECT id, correct, wrong, score, total, created_at AS time FROM quiz_results ORDER BY id DESC")
+    .all() as QuizResult[];
+}
+
+export function clearQuizResults() {
+  getDb().prepare("DELETE FROM quiz_results").run();
+  logActivity("Hapus", "Hasil Quiz", "Semua riwayat hasil quiz dibersihkan");
 }

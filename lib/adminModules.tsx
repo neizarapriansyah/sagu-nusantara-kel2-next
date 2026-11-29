@@ -195,25 +195,6 @@ export const MODULES: Record<CollectionKey, AdminModule> = {
           </>
         ),
       },
-      {
-        key: "benar",
-        label: "Rekap Jawaban",
-        format: (q) => {
-          const benar = Number(q.benar) || 0;
-          const salah = Number(q.salah) || 0;
-          const total = benar + salah;
-          return (
-            <span>
-              ✅ {benar} · ❌ {salah}
-              <br />
-              <small>
-                {Number(q.pengunjung) || 0} pengunjung · benar percobaan pertama {Number(q.benarPertama) || 0}
-                {total > 0 && ` · akurasi ${Math.round((benar / total) * 100)}%`}
-              </small>
-            </span>
-          );
-        },
-      },
     ],
   },
 };
@@ -231,7 +212,7 @@ export const SETTINGS_FIELDS: AdminField[] = [
   { name: "footerImageRight", label: "Gambar footer kanan", type: "image", required: true, maxSize: 600, hint: "Dipotong jadi persegi." },
 ];
 
-export type ViewKey = "dashboard" | "settings" | CollectionKey;
+export type ViewKey = "dashboard" | "settings" | "quizResults" | CollectionKey;
 
 // judul yang muncul di topbar, urutannya juga dipakai untuk menu sidebar
 export const VIEW_META: Record<ViewKey, { title: string; group: string }> = {
@@ -240,6 +221,7 @@ export const VIEW_META: Record<ViewKey, { title: string; group: string }> = {
     CollectionKey,
     { title: string; group: string }
   >),
+  quizResults: { title: "Hasil Quiz", group: "Pengunjung" },
   settings: { title: "Pengaturan Website", group: "Situs" },
 };
 

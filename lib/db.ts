@@ -107,17 +107,15 @@ const SCHEMA = `
     created_at TEXT NOT NULL
   );
 
-  -- rekaman jawaban quiz dari pengunjung, dipakai untuk rekap di dashboard
-  CREATE TABLE IF NOT EXISTS quiz_answers (
+  -- hasil quiz pengunjung, satu baris setiap quiz diselesaikan
+  CREATE TABLE IF NOT EXISTS quiz_results (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    quiz_id TEXT NOT NULL,
-    visitor_id TEXT NOT NULL,
-    chosen TEXT NOT NULL,
-    is_correct INTEGER NOT NULL, -- SQLite tidak punya boolean, jadi 1 = benar dan 0 = salah
-    attempt INTEGER NOT NULL DEFAULT 1, -- percobaan ke-berapa di soal itu
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    correct INTEGER NOT NULL,
+    wrong INTEGER NOT NULL,
+    score INTEGER NOT NULL,
+    total INTEGER NOT NULL,
+    created_at TEXT NOT NULL
   );
-  CREATE INDEX IF NOT EXISTS quiz_answers_quiz_id_idx ON quiz_answers (quiz_id);
 
   -- penanda kecil, dipakai supaya data awal hanya dimasukkan sekali
   CREATE TABLE IF NOT EXISTS app_meta (
