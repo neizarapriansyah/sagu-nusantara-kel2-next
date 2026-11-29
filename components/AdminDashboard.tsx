@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import AdminConfirm, { type ConfirmRequest } from "@/components/AdminConfirm";
 import AdminFormModal, { type FormRequest } from "@/components/AdminFormModal";
 import AdminModuleView from "@/components/AdminModuleView";
@@ -31,11 +31,8 @@ export default function AdminDashboard({ initialData, initialActivity, user }: A
   const [toast, setToast] = useState<Toast | null>(null);
   const [formRequest, setFormRequest] = useState<FormRequest | null>(null);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
-  // dinaikkan setiap data diganti total (import / reset) supaya form pengaturan ikut dimuat ulang
-  const [dataVersion, setDataVersion] = useState(0);
 
   const mainRef = useRef<HTMLElement>(null);
-  const importRef = useRef<HTMLInputElement>(null);
   const confirmResolver = useRef<((ok: boolean) => void) | null>(null);
   const formKey = useRef(0);
 
@@ -86,7 +83,7 @@ export default function AdminDashboard({ initialData, initialActivity, user }: A
   // riwayat dimuat ulang setiap membuka ringkasan, supaya perubahan terbaru ikut tampil
   useEffect(() => {
     if (view === "dashboard") loadActivity();
-  }, [view, dataVersion, loadActivity]);
+  }, [view, loadActivity]);
 
   function confirm(message: string, okLabel = "Hapus"): Promise<boolean> {
     setConfirmRequest({ message, okLabel });
@@ -101,11 +98,6 @@ export default function AdminDashboard({ initialData, initialActivity, user }: A
 
   function setCollection(key: CollectionKey, update: (list: AdminItem[]) => AdminItem[]) {
     setData((d) => ({ ...d, [key]: update(d[key] as unknown as AdminItem[]) }));
-  }
-
-  function replaceAll(next: SaguData) {
-    setData(next);
-    setDataVersion((v) => v + 1);
   }
 
   // tambah pilihan dropdown (wilayah / kategori / penyajian) dari form kuliner
@@ -125,60 +117,7 @@ export default function AdminDashboard({ initialData, initialActivity, user }: A
     }
   }
 
-  // export, import, reset
-  async function exportJSON() {
-    try {
-      const res = await fetch("/api/admin/export");
-      if (!res.ok) throw new Error("Export gagal, coba lagi.");
-      const url = URL.createObjectURL(await res.blob());
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `sagu-nusantara-${new Date().toISOString().slice(0, 10)}.json`;
-      document.body.append(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-
-      showToast("File JSON berhasil diunduh.");
-      if (view === "dashboard") loadActivity();
-    } catch (err) {
-      showToast(errorMessage(err), "error");
-    }
-  }
-
-  async function importJSON(file: File) {
-    try {
-      const obj = JSON.parse(await file.text());
-      const ok = await confirm("Semua konten saat ini akan diganti dengan isi file ini. Lanjutkan import?", "Import");
-      if (!ok) return;
-
-      const res = await adminFetch<{ data: SaguData }>("/api/admin/import", {
-        method: "POST",
-        body: { fileName: file.name, data: obj },
-      });
-      replaceAll(res.data);
-      showToast("Import berhasil. Konten website sudah diperbarui.");
-    } catch (err) {
-      const reason = err instanceof SyntaxError ? "file bukan JSON yang valid." : errorMessage(err);
-      showToast(`Import gagal: ${reason}`, "error");
-    }
-  }
-
-  async function resetData() {
-    const ok = await confirm("Semua perubahan akan hilang dan konten kembali seperti data awal. Lanjutkan?", "Kembalikan");
-    if (!ok) return;
-    try {
-      replaceAll((await adminFetch<{ data: SaguData }>("/api/admin/reset", { method: "POST" })).data);
-      showToast("Konten dikembalikan ke data awal.");
-    } catch (err) {
-      showToast(errorMessage(err), "error");
-    }
-  }
-
-  async function overviewAction(action: "export" | "import" | "reset" | "clear-log") {
-    if (action === "export") return exportJSON();
-    if (action === "import") return importRef.current?.click();
-    if (action === "reset") return resetData();
+  async function clearLog() {
     try {
       await adminFetch("/api/admin/activity", { method: "DELETE" });
       setActivity([]);
@@ -192,6 +131,7 @@ export default function AdminDashboard({ initialData, initialActivity, user }: A
     const mod = MODULES[key];
     const list = data[key] as unknown as AdminItem[];
     const item = list.find((x) => x.id === id);
+    if (mod.readOnly) return;
 
     switch (action) {
       case "add":
@@ -276,13 +216,13 @@ export default function AdminDashboard({ initialData, initialActivity, user }: A
 
   function renderView() {
     if (view === "dashboard") {
-      return <AdminOverview data={data} user={user} activity={activity} onAction={overviewAction} />;
+      return <AdminOverview data={data} user={user} activity={activity} onClearLog={clearLog} />;
     }
     if (view === "quizResults") {
       return <AdminQuizResultsView onConfirm={confirm} onToast={showToast} />;
     }
     if (view === "settings") {
-      return <AdminSettingsView key={dataVersion} settings={data.settings} onSave={saveSettings} onError={(m) => showToast(m, "error")} />;
+      return <AdminSettingsView settings={data.settings} onSave={saveSettings} onError={(m) => showToast(m, "error")} />;
     }
     return (
       <AdminModuleView
@@ -354,18 +294,6 @@ export default function AdminDashboard({ initialData, initialActivity, user }: A
           {toast.message}
         </div>
       )}
-
-      <input
-        ref={importRef}
-        type="file"
-        accept=".json,application/json"
-        hidden
-        onChange={(e: ChangeEvent<HTMLInputElement>) => {
-          const file = e.target.files?.[0];
-          if (file) importJSON(file);
-          e.target.value = "";
-        }}
-      />
     </div>
   );
 }
