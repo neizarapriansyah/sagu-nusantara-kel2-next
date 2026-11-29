@@ -14,9 +14,9 @@ import {
 import { ApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { replaceAllData } from "@/lib/seed";
-import type { ActivityLog, AdminItem, CollectionKey, FoodOptionKey, FoodOptions, QuizStat, SaguData, Settings } from "@/lib/types";
+import type { ActivityLog, AdminItem, CollectionKey, FoodOptionKey, FoodOptions, QuizResult, SaguData, Settings } from "@/lib/types";
 import { isDataUrl, persistImages, pruneUploads, removeUpload } from "@/lib/uploads";
-import { uid } from "@/lib/util";
+import { hitungSkor, uid } from "@/lib/util";
 
 const MAX_ACTIVITY = 30;
 
@@ -78,10 +78,8 @@ export async function getSettings(): Promise<Settings> {
   return { ...DEFAULT_DATA.settings, ...stored };
 }
 
-// seluruh data website, dipakai halaman utama dan dashboard.
-// withStats: true hanya untuk dashboard admin (rekap jawaban quiz ikut ditempel ke tiap soal).
-// export JSON tidak memakainya, supaya file export tetap bisa di-import lagi.
-export async function getSaguData(opts: { withStats?: boolean } = {}): Promise<SaguData> {
+// seluruh data website, dipakai halaman utama dan dashboard
+export async function getSaguData(): Promise<SaguData> {
   await ensureSeeded();
   const [aboutCards, processingSteps, foods, regions, facts, quizzes, foodOptions, settings] = await Promise.all([
     getCollection("aboutCards"),
@@ -94,11 +92,6 @@ export async function getSaguData(opts: { withStats?: boolean } = {}): Promise<S
     getSettings(),
   ]);
 
-  const stats = opts.withStats ? await getQuizStats() : {};
-  const quizzesWithStats = opts.withStats
-    ? quizzes.map((q) => ({ ...q, ...(stats[q.id] ?? { benar: 0, salah: 0, benarPertama: 0, pengunjung: 0 }) }))
-    : quizzes;
-
   return {
     aboutCards: aboutCards as unknown as SaguData["aboutCards"],
     processingSteps: processingSteps as unknown as SaguData["processingSteps"],
@@ -106,7 +99,7 @@ export async function getSaguData(opts: { withStats?: boolean } = {}): Promise<S
     foodOptions,
     regions: regions as unknown as SaguData["regions"],
     facts: facts as unknown as SaguData["facts"],
-    quizzes: quizzesWithStats as unknown as SaguData["quizzes"],
+    quizzes: quizzes as unknown as SaguData["quizzes"],
     settings,
   };
 }
@@ -172,8 +165,6 @@ export async function deleteItem(key: CollectionKey, id: string) {
   if (!old) throw new ApiError(404, "Data ini sudah tidak ada, mungkin sudah dihapus.");
 
   await delegate(key).delete({ where: { id } });
-  // rekaman jawaban soal yang dihapus ikut dibersihkan
-  if (key === "quizzes") await prisma.quizAnswer.deleteMany({ where: { quizId: id } });
   for (const f of def.fields) removeUpload(old[f.prop]);
   await logActivity("Hapus", def.title, `${itemLabel(old)} dihapus`);
 }
@@ -301,7 +292,7 @@ export async function exportData(): Promise<SaguData> {
 export async function importData(raw: unknown, fileName: string): Promise<SaguData> {
   // normalizeImport dijalankan dulu: file JSON yang rusak ditolak sebelum data lama disentuh
   await replaceAllData(normalizeImport(raw));
-  const data = await getSaguData({ withStats: true });
+  const data = await getSaguData();
   pruneUploads(JSON.stringify(data));
   await logActivity("Import", "Data", `Konten diimpor dari ${fileName}`);
   return data;
@@ -309,45 +300,50 @@ export async function importData(raw: unknown, fileName: string): Promise<SaguDa
 
 export async function resetData(): Promise<SaguData> {
   await replaceAllData(DEFAULT_DATA);
-  const data = await getSaguData({ withStats: true });
+  const data = await getSaguData();
   pruneUploads(JSON.stringify(data));
   await logActivity("Reset", "Database", "Data dikembalikan ke kondisi awal");
   return data;
 }
 
+// hasil quiz pengunjung
 
-// Rekaman jawaban
-export async function recordQuizAnswer(input: unknown) {
-  const body = (input ?? {}) as Record<string, unknown>;
-  const quizId = String(body.quizId ?? "");
-  const visitorId = String(body.visitorId ?? "").slice(0, 64);
-  const chosen = String(body.chosen ?? "");
-  const attempt = Math.max(1, Math.min(4, Number(body.attempt) || 1));
+const MAX_QUIZ_QUESTIONS = 100;
 
-  if (!visitorId) throw new ApiError(400, "ID pengunjung kosong.");
-  if (!["A", "B", "C", "D"].includes(chosen)) throw new ApiError(400, "Jawaban harus A, B, C, atau D.");
+// penghitungan per soal: benar = soal yang dijawab tepat di percobaan pertama, salah = soal yang
+// pernah salah (sekali atau berkali-kali tetap dihitung 1 soal), jadi benar + salah = jumlah soal.
+// pengunjung hanya mengirim jumlah benar & jumlah soal. salah dan skor dihitung di server dengan
+// rumus hitungSkor (persentase benar), jadi tidak bisa dikirim skor 100 dengan benar 0.
+export async function saveQuizResult(input: unknown): Promise<QuizResult> {
+  if (!input || typeof input !== "object") throw new ApiError(400, "Data yang dikirim tidak valid.");
+  const { correct, total } = input as Record<string, unknown>;
 
-  // benar/salah dihitung di SERVER dari kunci jawaban, bukan dipercaya dari browser
-  const quiz = await prisma.quiz.findUnique({ where: { id: quizId } });
-  if (!quiz) throw new ApiError(404, "Soal tidak ditemukan.");
+  if (!Number.isInteger(total) || (total as number) < 1 || (total as number) > MAX_QUIZ_QUESTIONS) {
+    throw new ApiError(400, "Jumlah soal tidak valid.");
+  }
+  if (!Number.isInteger(correct) || (correct as number) < 0 || (correct as number) > (total as number)) {
+    throw new ApiError(400, "Jumlah jawaban benar tidak valid.");
+  }
 
-  const isCorrect = quiz.correct === chosen;
-  await prisma.quizAnswer.create({ data: { quizId, visitorId, chosen, isCorrect, attempt } });
-  return { isCorrect };
+  const totalQ = total as number;
+  const right = correct as number;
+
+  const row = await prisma.quizResult.create({
+    data: { correct: right, wrong: totalQ - right, total: totalQ, score: hitungSkor(right, totalQ) },
+  });
+  return toQuizResult(row);
 }
 
-export async function getQuizStats(): Promise<Record<string, QuizStat>> {
-  const [perJawaban, pertama, unik] = await Promise.all([
-    prisma.quizAnswer.groupBy({ by: ["quizId", "isCorrect"], _count: { _all: true } }),
-    prisma.quizAnswer.groupBy({ by: ["quizId"], where: { isCorrect: true, attempt: 1 }, _count: { _all: true } }),
-    prisma.quizAnswer.groupBy({ by: ["quizId", "visitorId"] }),
-  ]);
+function toQuizResult(row: { id: number; correct: number; wrong: number; score: number; total: number; createdAt: Date }): QuizResult {
+  return { id: row.id, correct: row.correct, wrong: row.wrong, score: row.score, total: row.total, time: row.createdAt.toISOString() };
+}
 
-  const stats: Record<string, QuizStat> = {};
-  const ambil = (id: string) => (stats[id] ??= { quizId: id, benar: 0, salah: 0, benarPertama: 0, pengunjung: 0 });
+export async function getQuizResults(): Promise<QuizResult[]> {
+  const rows = await prisma.quizResult.findMany({ orderBy: { id: "desc" } });
+  return rows.map(toQuizResult);
+}
 
-  for (const r of perJawaban) ambil(r.quizId)[r.isCorrect ? "benar" : "salah"] = r._count._all;
-  for (const r of pertama) ambil(r.quizId).benarPertama = r._count._all;
-  for (const r of unik) ambil(r.quizId).pengunjung++;
-  return stats;
+export async function clearQuizResults() {
+  await prisma.quizResult.deleteMany();
+  await logActivity("Hapus", "Hasil Quiz", "Semua riwayat hasil quiz dibersihkan");
 }

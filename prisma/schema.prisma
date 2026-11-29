@@ -116,6 +116,8 @@ model AppMeta {
   @@map("app_meta")
 }
 
+// rekaman jawaban per soal versi lama, sudah tidak dipakai (digantikan QuizResult).
+// model dibiarkan supaya tabel dan data yang sudah ada di database tidak ikut terhapus
 model QuizAnswer {
   id        Int      @id @default(autoincrement())
   quizId    String   @map("quiz_id")
@@ -127,4 +129,16 @@ model QuizAnswer {
 
   @@index([quizId])
   @@map("quiz_answers")
+}
+
+// hasil quiz pengunjung, satu baris setiap quiz diselesaikan
+model QuizResult {
+  id        Int      @id @default(autoincrement())
+  correct   Int
+  wrong     Int
+  score     Int
+  total     Int
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("quiz_results")
 }

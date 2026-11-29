@@ -5,6 +5,7 @@ import AdminConfirm, { type ConfirmRequest } from "@/components/AdminConfirm";
 import AdminFormModal, { type FormRequest } from "@/components/AdminFormModal";
 import AdminModuleView from "@/components/AdminModuleView";
 import AdminOverview from "@/components/AdminOverview";
+import AdminQuizResultsView from "@/components/AdminQuizResultsView";
 import AdminSettingsView from "@/components/AdminSettingsView";
 import AdminSidebar from "@/components/AdminSidebar";
 import { adminFetch, errorMessage } from "@/lib/adminClient";
@@ -276,6 +277,9 @@ export default function AdminDashboard({ initialData, initialActivity, user }: A
   function renderView() {
     if (view === "dashboard") {
       return <AdminOverview data={data} user={user} activity={activity} onAction={overviewAction} />;
+    }
+    if (view === "quizResults") {
+      return <AdminQuizResultsView onConfirm={confirm} onToast={showToast} />;
     }
     if (view === "settings") {
       return <AdminSettingsView key={dataVersion} settings={data.settings} onSave={saveSettings} onError={(m) => showToast(m, "error")} />;

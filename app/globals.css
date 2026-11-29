@@ -501,7 +501,7 @@ section[id] {
 
 .tentang-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 32px;
     align-items: stretch; /* biar tinggi kartu berbeda-beda disamakan */
 }
@@ -1140,6 +1140,38 @@ section[id] {
     font-weight: normal;
     font-size: 20px;
     text-align: center;
+}
+
+.kuliner-card:nth-child(even) .kuliner-card-box {
+    background-color: #5a3519;
+    border-color: #3f2410;
+    border-top-color: #a57f5c;
+}
+
+.kuliner-card:nth-child(even) .kuliner-card-title {
+    color: #f7efe0;
+}
+
+.kuliner-card:nth-child(even) .kuliner-card-region,
+.kuliner-card:nth-child(even) .kuliner-card-desc {
+    color: #ead9bd;
+}
+
+.kuliner-card:nth-child(even) .kuliner-card-region svg {
+    fill: #ead9bd;
+}
+
+.kuliner-card:nth-child(even) .kuliner-tag {
+    border-color: #f7efe0;
+    color: #f7efe0;
+}
+
+.kuliner-card:nth-child(even) .kuliner-card-button {
+    color: #f7efe0;
+}
+
+.kuliner-card:nth-child(even) .kuliner-card-button:hover {
+    color: #ffffff;
 }
 
 /* popup detail kuliner */

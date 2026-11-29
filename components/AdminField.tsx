@@ -234,6 +234,8 @@ export default function AdminField({
           required={req}
           aria-describedby={hintId}
           value={value}
+          readOnly={field.readOnly}
+
           onChange={(e) => onChange(e.target.value)}
         />
       );
