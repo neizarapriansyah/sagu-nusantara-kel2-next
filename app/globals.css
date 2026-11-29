@@ -1058,16 +1058,16 @@ section[id] {
     display: flex;
     flex-direction: column;
     padding: 18px 18px 20px;
-    background-color: #f7efe0;
-    border: 1px solid var(--line);
-    border-top: 4px solid var(--brown);
+    background-color: var(--kartu-latar, #f7efe0);
+    border: 1px solid var(--kartu-garis, var(--line));
+    border-top: 4px solid var(--kartu-garis-atas, var(--brown));
 }
 
 .kuliner-card-region {
     display: flex;
     align-items: center;
     gap: 6px;
-    color: var(--brown);
+    color: var(--kartu-teks, var(--brown));
     font-family: var(--font-serif);
     font-weight: normal;
     font-size: 14px;
@@ -1077,19 +1077,19 @@ section[id] {
 .kuliner-card-region svg {
     width: 11px;
     height: 14px;
-    fill: var(--brown);
+    fill: var(--kartu-teks, var(--brown));
 }
 
 .kuliner-card-title {
     margin: 6px 0 10px;
-    color: var(--title);
+    color: var(--kartu-terang, var(--title));
     font-family: var(--font-serif);
     font-size: 22px;
     font-weight: normal;
 }
 
 .kuliner-card-desc {
-    color: var(--brown);
+    color: var(--kartu-teks, var(--brown));
     font-size: 15px;
     line-height: 1.55;
     text-align: justify;
@@ -1104,8 +1104,8 @@ section[id] {
 
 .kuliner-tag {
     padding: 3px 10px;
-    border: 1.5px solid var(--heading);
-    color: var(--heading);
+    border: 1.5px solid var(--kartu-terang, var(--heading));
+    color: var(--kartu-terang, var(--heading));
     font-family: var(--font-serif);
     font-size: 13px;
     font-weight: normal;
@@ -1117,7 +1117,7 @@ section[id] {
     padding: 18px 0 0;
     border: none;
     background: none;
-    color: var(--brown);
+    color: var(--kartu-terang, var(--brown));
     font-family: var(--font-serif);
     font-size: 16px;
     font-weight: normal;
@@ -1125,7 +1125,7 @@ section[id] {
 }
 
 .kuliner-card-button:hover {
-    color: var(--title);
+    color: var(--kartu-hover, var(--title));
     text-decoration: underline;
     text-underline-offset: 4px;
 }
@@ -1142,36 +1142,47 @@ section[id] {
     text-align: center;
 }
 
-.kuliner-card:nth-child(even) .kuliner-card-box {
-    background-color: #5a3519;
-    border-color: #3f2410;
-    border-top-color: #a57f5c;
+/* kartu gelap berpola papan catur. jumlah kolom berubah mengikuti lebar layar
+   (lihat .kuliner-grid), jadi nomor kartu yang gelap juga disesuaikan */
+
+/* 4 kolom: polanya berulang tiap 8 kartu (2 baris) */
+@media (min-width: 1250.02px) {
+    .kuliner-card:nth-child(8n + 2),
+    .kuliner-card:nth-child(8n + 4),
+    .kuliner-card:nth-child(8n + 5),
+    .kuliner-card:nth-child(8n + 7) {
+        --kartu-latar: #5a3519;
+        --kartu-garis: #3f2410;
+        --kartu-garis-atas: #a57f5c;
+        --kartu-terang: #f7efe0;
+        --kartu-teks: #ead9bd;
+        --kartu-hover: #ffffff;
+    }
 }
 
-.kuliner-card:nth-child(even) .kuliner-card-title {
-    color: #f7efe0;
+/* 3 kolom dan 1 kolom: jumlah kolomnya ganjil, cukup selang-seling biasa */
+@media (min-width: 980.02px) and (max-width: 1250px), (max-width: 650px) {
+    .kuliner-card:nth-child(even) {
+        --kartu-latar: #5a3519;
+        --kartu-garis: #3f2410;
+        --kartu-garis-atas: #a57f5c;
+        --kartu-terang: #f7efe0;
+        --kartu-teks: #ead9bd;
+        --kartu-hover: #ffffff;
+    }
 }
 
-.kuliner-card:nth-child(even) .kuliner-card-region,
-.kuliner-card:nth-child(even) .kuliner-card-desc {
-    color: #ead9bd;
-}
-
-.kuliner-card:nth-child(even) .kuliner-card-region svg {
-    fill: #ead9bd;
-}
-
-.kuliner-card:nth-child(even) .kuliner-tag {
-    border-color: #f7efe0;
-    color: #f7efe0;
-}
-
-.kuliner-card:nth-child(even) .kuliner-card-button {
-    color: #f7efe0;
-}
-
-.kuliner-card:nth-child(even) .kuliner-card-button:hover {
-    color: #ffffff;
+/* 2 kolom: polanya berulang tiap 4 kartu (2 baris) */
+@media (min-width: 650.02px) and (max-width: 980px) {
+    .kuliner-card:nth-child(4n + 2),
+    .kuliner-card:nth-child(4n + 3) {
+        --kartu-latar: #5a3519;
+        --kartu-garis: #3f2410;
+        --kartu-garis-atas: #a57f5c;
+        --kartu-terang: #f7efe0;
+        --kartu-teks: #ead9bd;
+        --kartu-hover: #ffffff;
+    }
 }
 
 /* popup detail kuliner */
