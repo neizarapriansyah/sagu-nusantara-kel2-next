@@ -45,7 +45,7 @@ export default function AdminSettingsView({ settings, onSave, onError }: AdminSe
       <h2 className="panel__title">Identitas website</h2>
       <p className="panel__note">Perubahan di sini langsung dipakai di navbar, hero, dan footer website.</p>
       <form noValidate onSubmit={submit} onInput={(e) => (e.target as HTMLInputElement).setCustomValidity?.("")}>
-        <div className="form-grid">
+        <div className="form-grid row">
           {SETTINGS_FIELDS.map((field) => (
             <AdminField
               key={field.name}
@@ -63,7 +63,7 @@ export default function AdminSettingsView({ settings, onSave, onError }: AdminSe
           ))}
         </div>
         <div className="form-actions">
-          <button type="submit" className="btn btn--primary btn--sm" disabled={saving}>
+          <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
             Simpan pengaturan
           </button>
         </div>

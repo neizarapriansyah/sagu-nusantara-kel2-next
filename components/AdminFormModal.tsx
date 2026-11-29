@@ -107,7 +107,7 @@ function FormBody({ request, data, onClose, onAddOption, onError }: FormBodyProp
         </button>
       </div>
       <div className="dialog-body">
-        <div className="form-grid">
+        <div className="form-grid row">
           {fields.map((field) => {
             const options =
               field.type !== "select" ? undefined : typeof field.options === "function" ? field.options(data) : field.options;
@@ -132,10 +132,10 @@ function FormBody({ request, data, onClose, onAddOption, onError }: FormBodyProp
         </div>
       </div>
       <div className="dialog-actions">
-        <button type="button" className="btn btn--outline btn--sm" onClick={onClose}>
+        <button type="button" className="btn btn-outline-primary btn-sm" onClick={onClose}>
           Batal
         </button>
-        <button type="submit" className="btn btn--primary btn--sm" disabled={saving}>
+        <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
           {request.submitLabel}
         </button>
       </div>

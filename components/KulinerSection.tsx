@@ -120,15 +120,19 @@ export default function KulinerSection({ foods, regions, foodOptions }: KulinerS
           : `Menampilkan ${hasil.length} dari ${foods.length} kuliner`}
       </p>
 
-      <div className="kuliner-grid">
-        {hasil.length === 0 ? (
-          <p className="kuliner-empty">
-            Kuliner yang kamu cari belum ada. Coba kata kunci lain atau ubah filternya.
-          </p>
-        ) : (
-          hasil.map((food) => <KulinerCard key={food.id} food={food} onDetail={setSelectedId} />)
-        )}
-      </div>
+      {hasil.length === 0 ? (
+        <p className="kuliner-empty">
+          Kuliner yang kamu cari belum ada. Coba kata kunci lain atau ubah filternya.
+        </p>
+      ) : (
+        <div className="kuliner-grid row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xxl-4">
+          {hasil.map((food) => (
+            <div key={food.id} className="col">
+              <KulinerCard food={food} onDetail={setSelectedId} />
+            </div>
+          ))}
+        </div>
+      )}
 
       <KulinerModal food={selected} onClose={() => setSelectedId(null)} />
     </Section>

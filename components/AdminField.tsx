@@ -96,6 +96,7 @@ export default function AdminField({
     case "textarea":
       control = (
         <textarea
+          className="form-control"
           id={id}
           name={field.name}
           rows={field.rows || 4}
@@ -110,6 +111,7 @@ export default function AdminField({
     case "list":
       control = (
         <textarea
+          className="form-control"
           id={id}
           name={field.name}
           rows={2}
@@ -127,6 +129,7 @@ export default function AdminField({
       control = (
         <>
           <select
+            className="form-select"
             id={id}
             name={field.name}
             required={req}
@@ -154,6 +157,7 @@ export default function AdminField({
             <div className="field__add">
               <input
                 type="text"
+                className="form-control"
                 autoFocus
                 placeholder={`Tulis ${field.addable} baru`}
                 aria-label={`${field.addable} baru`}
@@ -172,10 +176,10 @@ export default function AdminField({
                   }
                 }}
               />
-              <button type="button" className="btn btn--primary btn--xs" onClick={saveOption}>
+              <button type="button" className="btn btn-primary btn-xs" onClick={saveOption}>
                 Tambah
               </button>
-              <button type="button" className="btn btn--outline btn--xs" onClick={closeAddBox}>
+              <button type="button" className="btn btn-outline-primary btn-xs" onClick={closeAddBox}>
                 Batal
               </button>
             </div>
@@ -199,7 +203,7 @@ export default function AdminField({
               aria-describedby={hintId}
               onChange={upload}
             />
-            <label htmlFor={id} className="btn btn--outline btn--xs field__pick">
+            <label htmlFor={id} className="btn btn-outline-primary btn-xs field__pick">
               {value ? "Ganti gambar" : "Pilih gambar"}
             </label>
             <span className="field__filename">{uploadName ?? imageName(value)}</span>
@@ -212,6 +216,7 @@ export default function AdminField({
       control = (
         <input
           type="number"
+          className="form-control"
           id={id}
           name={field.name}
           min={0}
@@ -229,6 +234,7 @@ export default function AdminField({
       control = (
         <input
           type="text"
+          className="form-control"
           id={id}
           name={field.name}
           required={req}
@@ -240,7 +246,8 @@ export default function AdminField({
   }
 
   return (
-    <div className={`field${field.wide ? " field--wide" : ""}${invalid ? " is-invalid" : ""}`}>
+    // isian lebar memakai satu baris penuh, yang lain dua kolom (satu kolom di HP)
+    <div className={`field ${field.wide ? "col-12" : "col-12 col-md-6"}${invalid ? " is-invalid" : ""}`}>
       <label htmlFor={id}>
         {field.label}
         {req && (

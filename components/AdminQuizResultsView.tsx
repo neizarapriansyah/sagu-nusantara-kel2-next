@@ -60,18 +60,24 @@ export default function AdminQuizResultsView({ onConfirm, onToast }: AdminQuizRe
 
   return (
     <>
-      <section className="stats" aria-label="Ringkasan hasil quiz">
-        <div className="stat">
-          <span className="stat__num">{total}</span>
-          <span className="stat__label">Total pengerjaan</span>
+      <section className="stats row g-3 row-cols-2 row-cols-sm-3" aria-label="Ringkasan hasil quiz">
+        <div className="col">
+          <div className="stat">
+            <span className="stat__num">{total}</span>
+            <span className="stat__label">Total pengerjaan</span>
+          </div>
         </div>
-        <div className="stat">
-          <span className="stat__num">{average}</span>
-          <span className="stat__label">Rata-rata skor</span>
+        <div className="col">
+          <div className="stat">
+            <span className="stat__num">{average}</span>
+            <span className="stat__label">Rata-rata skor</span>
+          </div>
         </div>
-        <div className="stat">
-          <span className="stat__num">{best}</span>
-          <span className="stat__label">Skor tertinggi</span>
+        <div className="col">
+          <div className="stat">
+            <span className="stat__num">{best}</span>
+            <span className="stat__label">Skor tertinggi</span>
+          </div>
         </div>
       </section>
 
@@ -79,14 +85,14 @@ export default function AdminQuizResultsView({ onConfirm, onToast }: AdminQuizRe
         <div className="panel__toolbar">
           <p className="panel__note">Riwayat hasil quiz dari semua pengunjung.</p>
           {total > 0 && (
-            <button type="button" className="btn btn--danger btn--sm" onClick={clearAll}>
+            <button type="button" className="btn btn-danger btn-sm" onClick={clearAll}>
               Hapus semua riwayat
             </button>
           )}
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
+        <div className="table-responsive">
+          <table className="table table-hover data-table">
             <thead>
               <tr>
                 <th scope="col">Tanggal</th>

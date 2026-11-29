@@ -221,25 +221,36 @@ body {
     transition: 0.2s ease;
 }
 
+/* warna tombol Bootstrap disesuaikan lewat variabel CSS miliknya */
 .btn-primary {
-    color: #fff;
-    background-color: var(--brown);
-    border: 2px solid var(--brown);
+    --bs-btn-color: #fff;
+    --bs-btn-bg: var(--brown);
+    --bs-btn-border-color: var(--brown);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: var(--heading);
+    --bs-btn-hover-border-color: var(--heading);
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: var(--heading);
+    --bs-btn-active-border-color: var(--heading);
+    --bs-btn-disabled-color: #fff;
+    --bs-btn-disabled-bg: var(--brown);
+    --bs-btn-disabled-border-color: var(--brown);
+    --bs-btn-focus-shadow-rgb: 139, 94, 60;
 }
 
-.btn-primary:hover {
-    background-color: var(--heading);
-    border-color: var(--heading);
-}
-
-.btn-outline {
-    color: var(--brown);
-    background-color: transparent;
-    border: 2px solid var(--brown);
-}
-
-.btn-outline:hover {
-    background-color: rgba(139, 94, 60, 0.08);
+.btn-outline-primary {
+    --bs-btn-color: var(--brown);
+    --bs-btn-bg: transparent;
+    --bs-btn-border-color: var(--brown);
+    --bs-btn-hover-color: var(--brown);
+    --bs-btn-hover-bg: rgba(139, 94, 60, 0.08);
+    --bs-btn-hover-border-color: var(--brown);
+    --bs-btn-active-color: var(--brown);
+    --bs-btn-active-bg: rgba(139, 94, 60, 0.16);
+    --bs-btn-active-border-color: var(--brown);
+    --bs-btn-disabled-color: var(--brown);
+    --bs-btn-disabled-border-color: var(--brown);
+    --bs-btn-focus-shadow-rgb: 139, 94, 60;
 }
 
 .hero-image {
@@ -499,11 +510,10 @@ section[id] {
     letter-spacing: -1px;
 }
 
+/* susunan kolom dari grid Bootstrap (row-cols-*), jarak antar kartu diatur lewat gutter */
 .tentang-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 32px;
-    align-items: stretch; /* biar tinggi kartu berbeda-beda disamakan */
+    --bs-gutter-x: 32px;
+    --bs-gutter-y: 32px;
 }
 
 .tentang-card {
@@ -598,8 +608,8 @@ section[id] {
     }
 
     .tentang-grid {
-        grid-template-columns: repeat(2, 1fr);
-        gap: 28px;
+        --bs-gutter-x: 28px;
+        --bs-gutter-y: 28px;
     }
 
     .section-title {
@@ -622,8 +632,8 @@ section[id] {
     }
 
     .tentang-grid {
-        grid-template-columns: 1fr;
-        gap: 32px;
+        --bs-gutter-x: 32px;
+        --bs-gutter-y: 32px;
     }
 }
 
@@ -1031,11 +1041,10 @@ section[id] {
     font-size: 15px;
 }
 
+/* susunan kolom dari grid Bootstrap (row-cols-*), jarak antar kartu diatur lewat gutter */
 .kuliner-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 32px;
-    align-items: stretch;
+    --bs-gutter-x: 32px;
+    --bs-gutter-y: 32px;
 }
 
 .kuliner-card {
@@ -1147,10 +1156,10 @@ section[id] {
 
 /* 4 kolom: polanya berulang tiap 8 kartu (2 baris) */
 @media (min-width: 1250.02px) {
-    .kuliner-card:nth-child(8n + 2),
-    .kuliner-card:nth-child(8n + 4),
-    .kuliner-card:nth-child(8n + 5),
-    .kuliner-card:nth-child(8n + 7) {
+    .kuliner-grid > .col:nth-child(8n + 2),
+    .kuliner-grid > .col:nth-child(8n + 4),
+    .kuliner-grid > .col:nth-child(8n + 5),
+    .kuliner-grid > .col:nth-child(8n + 7) {
         --kartu-latar: #5a3519;
         --kartu-garis: #3f2410;
         --kartu-garis-atas: #a57f5c;
@@ -1162,7 +1171,7 @@ section[id] {
 
 /* 3 kolom dan 1 kolom: jumlah kolomnya ganjil, cukup selang-seling biasa */
 @media (min-width: 980.02px) and (max-width: 1250px), (max-width: 650px) {
-    .kuliner-card:nth-child(even) {
+    .kuliner-grid > .col:nth-child(even) {
         --kartu-latar: #5a3519;
         --kartu-garis: #3f2410;
         --kartu-garis-atas: #a57f5c;
@@ -1174,8 +1183,8 @@ section[id] {
 
 /* 2 kolom: polanya berulang tiap 4 kartu (2 baris) */
 @media (min-width: 650.02px) and (max-width: 980px) {
-    .kuliner-card:nth-child(4n + 2),
-    .kuliner-card:nth-child(4n + 3) {
+    .kuliner-grid > .col:nth-child(4n + 2),
+    .kuliner-grid > .col:nth-child(4n + 3) {
         --kartu-latar: #5a3519;
         --kartu-garis: #3f2410;
         --kartu-garis-atas: #a57f5c;
@@ -1307,8 +1316,8 @@ section[id] {
     }
 
     .kuliner-grid {
-        grid-template-columns: repeat(3, 1fr);
-        gap: 26px;
+        --bs-gutter-x: 26px;
+        --bs-gutter-y: 26px;
     }
 
     .kuliner-filter {
@@ -1336,8 +1345,8 @@ section[id] {
     }
 
     .kuliner-grid {
-        grid-template-columns: repeat(2, 1fr);
-        gap: 28px;
+        --bs-gutter-x: 28px;
+        --bs-gutter-y: 28px;
     }
 
     .kuliner-modal-box {
@@ -1372,8 +1381,8 @@ section[id] {
     }
 
     .kuliner-grid {
-        grid-template-columns: 1fr;
-        gap: 32px;
+        --bs-gutter-x: 32px;
+        --bs-gutter-y: 32px;
     }
 
     .kuliner-modal-content {

@@ -111,10 +111,10 @@ export default function AdminSidebar({ view, open, onLogout }: AdminSidebarProps
       </nav>
 
       <div className="sidebar__foot">
-        <a href="/" target="_blank" rel="noopener" className="btn btn--outline btn--sm">
+        <a href="/" target="_blank" rel="noopener" className="btn btn-outline-primary btn-sm">
           Preview website
         </a>
-        <button type="button" className="btn btn--primary btn--sm" onClick={onLogout}>
+        <button type="button" className="btn btn-primary btn-sm" onClick={onLogout}>
           Keluar
         </button>
       </div>

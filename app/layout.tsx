@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+// bootstrap dimuat lebih dulu supaya gaya buatan sendiri bisa menimpanya
+import "./bootstrap.scss";
 import "./globals.css";
 
 export const metadata: Metadata = {

@@ -180,7 +180,7 @@ export default function QuizSection({ quizzes }: QuizSectionProps) {
             <button
               ref={actionRef}
               type="button"
-              className={mode === "retry" ? "btn btn-outline" : "btn btn-primary"}
+              className={mode === "retry" ? "btn btn-outline-primary" : "btn btn-primary"}
               onClick={() => aksi(mode)}
             >
               {label[mode]}

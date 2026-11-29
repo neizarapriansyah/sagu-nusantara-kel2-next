@@ -1,0 +1,57 @@
+// Bootstrap versi pilihan: hanya grid, form, tabel, dan tombol yang dimuat.
+// reboot, navbar, toast, dan modal sengaja tidak dipakai supaya tidak bentrok
+// dengan class buatan sendiri dan tidak mengubah gaya dasar website.
+
+// functions harus dimuat dulu sebelum variabel diubah
+@import "bootstrap/scss/functions";
+
+// batas layar disamakan dengan media query project (globals.css & admin.css),
+// jadi misalnya col-md-* aktif di atas 720px dan col-xxl-* di atas 1250px
+$grid-breakpoints: (
+  xs: 0,
+  sm: 650.02px,
+  md: 720.02px,
+  lg: 980.02px,
+  xl: 1100.02px,
+  xxl: 1250.02px,
+);
+
+// warna tema
+$primary: #8b5e3c;
+$danger: #a63d2f;
+
+// tombol
+$btn-line-height: normal;
+$btn-border-width: 2px;
+
+// isian form dan dropdown di dashboard
+$input-bg: #f6ede1;
+$input-color: #3d2e1f;
+$input-border-color: #d7bfa6;
+$input-border-width: 2px;
+$input-border-radius: 12px;
+$input-padding-y: 10px;
+$input-padding-x: 14px;
+$input-font-size: 1rem;
+$input-font-weight: 500;
+$input-line-height: 1.55;
+$input-placeholder-color: #8f7f6f;
+$input-focus-bg: $input-bg;
+$input-focus-color: $input-color;
+$input-focus-border-color: $primary;
+$input-focus-box-shadow: 0 0 0 3px rgba($primary, 0.18);
+$form-select-indicator-color: $input-color;
+$form-select-bg-size: 12px 12px;
+$form-select-focus-box-shadow: $input-focus-box-shadow;
+
+@import "bootstrap/scss/variables";
+@import "bootstrap/scss/variables-dark";
+@import "bootstrap/scss/maps";
+@import "bootstrap/scss/mixins";
+@import "bootstrap/scss/root";
+
+@import "bootstrap/scss/grid";
+@import "bootstrap/scss/forms/form-control";
+@import "bootstrap/scss/forms/form-select";
+@import "bootstrap/scss/tables";
+@import "bootstrap/scss/buttons";

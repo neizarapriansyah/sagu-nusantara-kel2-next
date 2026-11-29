@@ -37,10 +37,10 @@ export default function AdminConfirm({ request, onResolve }: AdminConfirmProps) 
         <h2 id="confirmTitle">Konfirmasi</h2>
         <p>{request?.message}</p>
         <div className="dialog-actions">
-          <button value="cancel" className="btn btn--outline btn--sm" autoFocus>
+          <button value="cancel" className="btn btn-outline-primary btn-sm" autoFocus>
             Batal
           </button>
-          <button value="ok" className="btn btn--danger btn--sm">
+          <button value="ok" className="btn btn-danger btn-sm">
             {request?.okLabel}
           </button>
         </div>

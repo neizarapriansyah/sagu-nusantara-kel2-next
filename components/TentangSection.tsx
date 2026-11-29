@@ -12,9 +12,11 @@ export default function TentangSection({ cards }: TentangSectionProps) {
     <Section id="tentang-sagu" name="tentang">
       <SectionHeading eyebrow="Mengenal Lebih Jauh" title="Tentang Sagu" />
 
-      <div className="tentang-grid">
+      <div className="tentang-grid row row-cols-1 row-cols-sm-2 row-cols-lg-4">
         {cards.map((card, i) => (
-          <TentangCard key={card.id} card={card} number={i + 1} />
+          <div key={card.id} className="col">
+            <TentangCard card={card} number={i + 1} />
+          </div>
         ))}
       </div>
     </Section>

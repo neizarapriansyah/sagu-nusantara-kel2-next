@@ -61,6 +61,16 @@ npx prisma studio   # lihat dan edit isi tabel lewat browser
   maupun Git), lalu dilayani lewat `/api/uploads/...`. Gambar yang di-upload anggota lain tidak akan tampil di laptopmu.
 - Sesi login memakai cookie httpOnly bertanda tangan (berlaku 8 jam). Ganti `SESSION_SECRET` saat deploy.
 
+## Bootstrap
+
+Bootstrap 5 dipakai untuk **grid** (`row`, `row-cols-*`, `col-*`), **isian form** (`form-control`, `form-select`),
+**tabel** (`table`, `table-hover`), dan **tombol** (`btn`). Hanya bagian itu yang dimuat lewat
+[app/bootstrap.scss](app/bootstrap.scss), jadi `navbar`, `toast`, dan `reboot` tidak ikut.
+
+- Batas layar grid disamakan dengan project: `sm` 650, `md` 720, `lg` 980, `xl` 1100, `xxl` 1250 px (berbeda dari bawaan Bootstrap).
+- Warna isian form diatur lewat variabel Sass di `app/bootstrap.scss`; warna tombol dan tabel lewat variabel
+  `--bs-*` di `globals.css` dan `admin.css`.
+
 ## Struktur
 
 ```
@@ -68,6 +78,7 @@ app/
   layout.tsx          layout global (font, metadata, globals.css)
   page.tsx            halaman utama "/" (menyusun semua section, data dikirim lewat props)
   globals.css         seluruh CSS (dari style.css)
+  bootstrap.scss      bagian Bootstrap yang dipakai + penyesuaian tema
 components/
   Section.tsx         pembungkus section (memakai children)
   SectionHeading.tsx  eyebrow + judul + subjudul

@@ -83,7 +83,7 @@ export default function AdminModuleView({ mod, items, onAction }: AdminModuleVie
           <input
             type="search"
             id="moduleSearch"
-            className="input"
+            className="form-control"
             placeholder={`Cari ${mod.singular}…`}
             autoComplete="off"
             value={query}
@@ -91,7 +91,7 @@ export default function AdminModuleView({ mod, items, onAction }: AdminModuleVie
           />
         </div>
         {!mod.noAdd && (
-          <button type="button" className="btn btn--primary btn--sm" onClick={() => onAction("add")}>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => onAction("add")}>
             + Tambah {mod.singular}
           </button>
         )}
@@ -105,8 +105,8 @@ export default function AdminModuleView({ mod, items, onAction }: AdminModuleVie
         </p>
       )}
 
-      <div className="table-wrap">
-        <table className="data-table">
+      <div className="table-responsive">
+        <table className="table table-hover data-table">
           <thead>
             <tr>
               {mod.columns.map((c) => (
@@ -172,7 +172,7 @@ export default function AdminModuleView({ mod, items, onAction }: AdminModuleVie
                           )}
                           <button
                             type="button"
-                            className="btn btn--outline btn--xs"
+                            className="btn btn-outline-primary btn-xs"
                             aria-label={`Edit ${label}`}
                             onClick={() => onAction("edit", item.id)}
                           >
@@ -181,7 +181,7 @@ export default function AdminModuleView({ mod, items, onAction }: AdminModuleVie
                           {!mod.noDelete && (
                             <button
                               type="button"
-                              className="btn btn--danger btn--xs"
+                              className="btn btn-danger btn-xs"
                               aria-label={`Hapus ${label}`}
                               onClick={() => onAction("delete", item.id)}
                             >

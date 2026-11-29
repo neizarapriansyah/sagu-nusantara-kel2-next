@@ -46,6 +46,7 @@ export default function AdminLoginForm() {
                 <label htmlFor="username">Username</label>
                 <input
                   type="text"
+                  className="form-control"
                   id="username"
                   name="username"
                   autoComplete="username"
@@ -59,6 +60,7 @@ export default function AdminLoginForm() {
                 <label htmlFor="password">Password</label>
                 <div className="field__password">
                   <input
+                    className="form-control"
                     type={showPassword ? "text" : "password"}
                     id="password"
                     name="password"
@@ -85,7 +87,7 @@ export default function AdminLoginForm() {
                 </p>
               )}
 
-              <button type="submit" className="btn btn--primary btn--block" disabled={loading}>
+              <button type="submit" className="btn btn-primary btn--block" disabled={loading}>
                 Masuk
               </button>
             </form>
