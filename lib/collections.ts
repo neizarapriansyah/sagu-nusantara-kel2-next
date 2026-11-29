@@ -36,7 +36,7 @@ export const COLLECTIONS: Record<CollectionKey, CollectionDef> = {
     table: "processing_steps",
     title: "Proses Pengolahan",
     prefix: "st",
-    reorder: true,
+    reorder: false,
     noAdd: true,
     noDelete: true,
     fields: [str("title"), str("icon"), str("image"), str("description")],
