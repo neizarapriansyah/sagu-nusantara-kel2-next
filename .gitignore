@@ -3,9 +3,7 @@ node_modules
 out
 next-env.d.ts
 *.tsbuildinfo
-.env*.local
-
-# gambar upload dari dashboard admin dan hasil prisma generate
-/storage
-/generated
 .env
+.env*.local
+storage
+generated
