@@ -110,3 +110,13 @@ export type ActivityLog = {
   detail: string;
   time: string;
 };
+
+// satu catatan hasil quiz pengunjung (benar & salah dihitung per soal)
+export type QuizResult = {
+  id: number;
+  correct: number;
+  wrong: number;
+  score: number;
+  total: number;
+  time: string;
+};

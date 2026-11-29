@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Section from "@/components/Section";
 import SectionHeading from "@/components/SectionHeading";
 import type { Letter, Quiz } from "@/lib/types";
-import { acak } from "@/lib/util";
+import { acak, hitungSkor } from "@/lib/util";
 
 type QuizSectionProps = {
   quizzes: Quiz[];
@@ -12,13 +12,16 @@ type QuizSectionProps = {
 
 const LETTERS: Letter[] = ["A", "B", "C", "D"];
 
+type StatusSimpan = "idle" | "saving" | "saved" | "error";
+
 // quiz
 // jawaban benar -> hijau, bisa lanjut. jawaban salah -> merah, bisa coba lagi
-// tapi poinnya cuma dapet kalau benar di percobaan pertama
+// tapi hanya dihitung benar kalau jawabannya tepat di percobaan pertama
 export default function QuizSection({ quizzes }: QuizSectionProps) {
   const [order, setOrder] = useState<Quiz[]>(quizzes);
   const [index, setIndex] = useState(0);
-  const [score, setScore] = useState(0);
+  const [jumlahBenar, setJumlahBenar] = useState(0); // soal yang benar di percobaan pertama
+  const [simpan, setSimpan] = useState<StatusSimpan>("idle");
   const [pernahSalah, setPernahSalah] = useState(false);
   const [chosen, setChosen] = useState<Letter | null>(null);
   const [finished, setFinished] = useState(false);
@@ -29,7 +32,8 @@ export default function QuizSection({ quizzes }: QuizSectionProps) {
   const mulaiUlang = useCallback((list: Quiz[]) => {
     setOrder(acak(list));
     setIndex(0);
-    setScore(0);
+    setJumlahBenar(0);
+    setSimpan("idle");
     setPernahSalah(false);
     setChosen(null);
     setFinished(false);
@@ -45,7 +49,7 @@ export default function QuizSection({ quizzes }: QuizSectionProps) {
   }, [chosen]);
 
   const jumlah = order.length;
-  const poin = Math.round(100 / Math.max(jumlah, 1));
+  const score = hitungSkor(jumlahBenar, jumlah);
   const q = order[index];
 
   function jawab(pilihan: Letter) {
@@ -53,7 +57,7 @@ export default function QuizSection({ quizzes }: QuizSectionProps) {
     const benar = pilihan === q.correct;
 
     setChosen(pilihan);
-    if (benar && !pernahSalah) setScore((s) => s + poin);
+    if (benar && !pernahSalah) setJumlahBenar((n) => n + 1);
     if (!benar) setPernahSalah(true);
   }
 
@@ -64,15 +68,34 @@ export default function QuizSection({ quizzes }: QuizSectionProps) {
       setPernahSalah(false);
       setChosen(null);
     }
-    if (mode === "finish") setFinished(true);
+    if (mode === "finish") {
+      setFinished(true);
+      kirimHasil();
+    }
+  }
+
+  // hasil dikirim ke server satu kali, tepat saat tombol "Lihat Skor Akhir" ditekan.
+  // yang dikirim cuma jumlah benar & jumlah soal. salah (= soal - benar) dan skor dihitung server.
+  async function kirimHasil() {
+    if (simpan !== "idle") return;
+    setSimpan("saving");
+    try {
+      const res = await fetch("/api/quiz-results", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ correct: jumlahBenar, total: jumlah }),
+      });
+      setSimpan(res.ok ? "saved" : "error");
+    } catch {
+      setSimpan("error");
+    }
   }
 
   function renderIsi() {
     if (!q) return <p className="quiz-question">Belum ada pertanyaan quiz.</p>;
 
     if (finished) {
-      const max = poin * jumlah;
-      const rasio = score / max;
+      const rasio = score / 100;
       const pesan =
         rasio === 1
           ? "Sempurna! Kamu benar-benar paham tentang sagu Nusantara."
@@ -85,9 +108,17 @@ export default function QuizSection({ quizzes }: QuizSectionProps) {
           <p className="quiz-result-label">Skor Akhir Kamu</p>
           <p className="quiz-result-score">
             {score}
-            <small>/{max}</small>
+            <small>/100</small>
           </p>
           <p className="quiz-result-text">{pesan}</p>
+          <p className="quiz-result-text">
+            Benar: {jumlahBenar} · Salah: {jumlah - jumlahBenar} · Skor: {score}
+          </p>
+          <p className="quiz-result-text" role="status">
+            {simpan === "saving" && "Menyimpan hasil…"}
+            {simpan === "saved" && "Hasil quiz kamu sudah tersimpan."}
+            {simpan === "error" && "Hasil quiz belum berhasil disimpan."}
+          </p>
           <button type="button" className="btn btn-primary" onClick={() => mulaiUlang(quizzes)}>
             Ulangi Quiz
           </button>
@@ -109,7 +140,7 @@ export default function QuizSection({ quizzes }: QuizSectionProps) {
     if (sudahJawab) {
       feedback = benar
         ? pernahSalah
-          ? "Benar! Tapi poin cuma dihitung kalau benar di percobaan pertama."
+          ? "Benar! Tapi nilainya cuma dihitung kalau benar di percobaan pertama."
           : "Benar! Jawaban kamu tepat."
         : "Jawaban kamu kurang tepat, coba lagi ya.";
     }

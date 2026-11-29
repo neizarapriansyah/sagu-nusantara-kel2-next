@@ -56,6 +56,11 @@ const ICONS: Record<ViewKey, ReactNode> = {
       <path d="M12 17.5v.01" />
     </>
   ),
+  quizResults: (
+    <>
+      <path d="M5 20V10M12 20V4M19 20v-7" />
+    </>
+  ),
   settings: (
     <>
       <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
@@ -69,6 +74,7 @@ const ICONS: Record<ViewKey, ReactNode> = {
 const GROUPS: { label: string; views: ViewKey[] }[] = [
   { label: "Ringkasan", views: ["dashboard"] },
   { label: "Konten", views: ["aboutCards", "processingSteps", "foods", "regions", "facts", "quizzes"] },
+  { label: "Pengunjung", views: ["quizResults"] },
   { label: "Situs", views: ["settings"] },
 ];
 

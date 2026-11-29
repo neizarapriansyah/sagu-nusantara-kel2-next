@@ -211,7 +211,7 @@ export const SETTINGS_FIELDS: AdminField[] = [
   { name: "footerImageRight", label: "Gambar footer kanan", type: "image", required: true, maxSize: 600, hint: "Dipotong jadi persegi." },
 ];
 
-export type ViewKey = "dashboard" | "settings" | CollectionKey;
+export type ViewKey = "dashboard" | "settings" | "quizResults" | CollectionKey;
 
 // judul yang muncul di topbar, urutannya juga dipakai untuk menu sidebar
 export const VIEW_META: Record<ViewKey, { title: string; group: string }> = {
@@ -220,6 +220,7 @@ export const VIEW_META: Record<ViewKey, { title: string; group: string }> = {
     CollectionKey,
     { title: string; group: string }
   >),
+  quizResults: { title: "Hasil Quiz", group: "Pengunjung" },
   settings: { title: "Pengaturan Website", group: "Situs" },
 };
 

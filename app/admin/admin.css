@@ -576,6 +576,7 @@
 .admin-root .admin-dialog {
     width: min(780px, calc(100% - 24px));
     max-height: calc(100dvh - 24px);
+    margin: auto;
     padding: 0;
     overflow: hidden;
     border: 0;

@@ -14,9 +14,18 @@ import {
 import { ApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { replaceAllData } from "@/lib/seed";
-import type { ActivityLog, AdminItem, CollectionKey, FoodOptionKey, FoodOptions, SaguData, Settings } from "@/lib/types";
+import type {
+  ActivityLog,
+  AdminItem,
+  CollectionKey,
+  FoodOptionKey,
+  FoodOptions,
+  QuizResult,
+  SaguData,
+  Settings,
+} from "@/lib/types";
 import { isDataUrl, persistImages, pruneUploads, removeUpload } from "@/lib/uploads";
-import { uid } from "@/lib/util";
+import { hitungSkor, uid } from "@/lib/util";
 
 const MAX_ACTIVITY = 30;
 
@@ -304,4 +313,46 @@ export async function resetData(): Promise<SaguData> {
   pruneUploads(JSON.stringify(data));
   await logActivity("Reset", "Database", "Data dikembalikan ke kondisi awal");
   return data;
+}
+
+// hasil quiz pengunjung
+
+const MAX_QUIZ_QUESTIONS = 100;
+
+// penghitungan per soal: benar = soal yang dijawab tepat di percobaan pertama, salah = soal yang
+// pernah salah (sekali atau berkali-kali tetap dihitung 1 soal), jadi benar + salah = jumlah soal.
+// pengunjung hanya mengirim jumlah benar & jumlah soal. salah dan skor dihitung di server dengan
+// rumus hitungSkor (persentase benar), jadi tidak bisa dikirim skor 100 dengan benar 0.
+export async function saveQuizResult(input: unknown): Promise<QuizResult> {
+  if (!input || typeof input !== "object") throw new ApiError(400, "Data yang dikirim tidak valid.");
+  const { correct, total } = input as Record<string, unknown>;
+
+  if (!Number.isInteger(total) || (total as number) < 1 || (total as number) > MAX_QUIZ_QUESTIONS) {
+    throw new ApiError(400, "Jumlah soal tidak valid.");
+  }
+  if (!Number.isInteger(correct) || (correct as number) < 0 || (correct as number) > (total as number)) {
+    throw new ApiError(400, "Jumlah jawaban benar tidak valid.");
+  }
+
+  const totalQ = total as number;
+  const right = correct as number;
+
+  const row = await prisma.quizResult.create({
+    data: { correct: right, wrong: totalQ - right, total: totalQ, score: hitungSkor(right, totalQ) },
+  });
+  return toQuizResult(row);
+}
+
+function toQuizResult(row: { id: number; correct: number; wrong: number; score: number; total: number; createdAt: Date }): QuizResult {
+  return { id: row.id, correct: row.correct, wrong: row.wrong, score: row.score, total: row.total, time: row.createdAt.toISOString() };
+}
+
+export async function getQuizResults(): Promise<QuizResult[]> {
+  const rows = await prisma.quizResult.findMany({ orderBy: { id: "desc" } });
+  return rows.map(toQuizResult);
+}
+
+export async function clearQuizResults() {
+  await prisma.quizResult.deleteMany();
+  await logActivity("Hapus", "Hasil Quiz", "Semua riwayat hasil quiz dibersihkan");
 }

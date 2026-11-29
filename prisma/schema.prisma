@@ -115,3 +115,14 @@ model AppMeta {
 
   @@map("app_meta")
 }
+
+model QuizResult {
+  id        Int      @id @default(autoincrement())
+  correct   Int
+  wrong     Int
+  score     Int
+  total     Int
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("quiz_results")
+}
