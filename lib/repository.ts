@@ -1,5 +1,6 @@
 // semua query ke database ada di file ini (pengganti SaguStore + SaguLog di data.js UTS).
-// komponen dan route API tidak boleh memanggil Prisma langsung, semuanya lewat fungsi di sini.
+// komponen dan route API tidak boleh menulis SQL sendiri. saat pindah ke Prisma,
+// cukup isi ulang fungsi-fungsi di sini dan sisanya tidak perlu diubah.
 import { DEFAULT_DATA } from "@/data/defaultData";
 import {
   COLLECTIONS,
@@ -10,11 +11,21 @@ import {
   cleanValues,
   itemLabel,
   toList,
+  type CollectionDef,
 } from "@/lib/collections";
+import { getDb } from "@/lib/db";
 import { ApiError } from "@/lib/errors";
-import { prisma } from "@/lib/prisma";
-import { replaceAllData } from "@/lib/seed";
-import type { ActivityLog, AdminItem, CollectionKey, FoodOptionKey, FoodOptions, QuizStat, SaguData, Settings } from "@/lib/types";
+import { insertItem, replaceAllData } from "@/lib/seed";
+import type {
+  ActivityLog,
+  AdminItem,
+  CollectionKey,
+  FoodOptionKey,
+  FoodOptions,
+  QuizStat,
+  SaguData,
+  Settings,
+} from "@/lib/types";
 import { isDataUrl, persistImages, pruneUploads, removeUpload } from "@/lib/uploads";
 import { uid } from "@/lib/util";
 
@@ -22,57 +33,49 @@ const MAX_ACTIVITY = 30;
 
 type Row = Record<string, unknown>;
 
-// model Prisma dipilih lewat nama di COLLECTIONS, jadi satu set fungsi dipakai untuk semua koleksi
-type Delegate = {
-  findMany(args?: unknown): Promise<Row[]>;
-  findUnique(args: unknown): Promise<Row | null>;
-  create(args: unknown): Promise<Row>;
-  update(args: unknown): Promise<Row>;
-  delete(args: unknown): Promise<Row>;
-  aggregate(args: unknown): Promise<{ _max: { position: number | null } }>;
-};
-
-function delegate(key: CollectionKey): Delegate {
-  return (prisma as unknown as Record<string, Delegate>)[COLLECTIONS[key].model];
+function parseJsonList(value: unknown): string[] {
+  try {
+    const parsed = JSON.parse(String(value ?? "[]"));
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
 }
 
-// baris dari database jadi objek yang dipakai website (hanya field yang dikenal, tanpa kolom position)
-function rowToItem(key: CollectionKey, row: Row): AdminItem {
+// baris tabel (snake_case) jadi objek yang dipakai website (camelCase)
+function rowToItem(def: CollectionDef, row: Row): AdminItem {
   const item: AdminItem = { id: String(row.id) };
-  for (const f of COLLECTIONS[key].fields) {
-    const value = row[f.prop];
-    item[f.prop] = f.kind === "list" ? toList(value) : f.kind === "number" ? Number(value) || 0 : String(value ?? "");
+  for (const f of def.fields) {
+    const value = row[f.column];
+    item[f.prop] = f.kind === "list" ? parseJsonList(value) : f.kind === "number" ? Number(value) || 0 : String(value ?? "");
   }
   return item;
 }
 
-// seed awal: dijalankan sekali saat database masih kosong (dan lewat `npx prisma db seed`)
-export async function ensureSeeded() {
-  const seeded = await prisma.appMeta.findUnique({ where: { key: "seeded" } });
-  if (seeded) return;
-  await replaceAllData(DEFAULT_DATA);
-  await prisma.appMeta.upsert({ where: { key: "seeded" }, update: {}, create: { key: "seeded", value: "1" } });
+export function getCollection(key: CollectionKey): AdminItem[] {
+  const def = COLLECTIONS[key];
+  const rows = getDb().prepare(`SELECT * FROM ${def.table} ORDER BY position, rowid`).all() as Row[];
+  return rows.map((row) => rowToItem(def, row));
 }
 
-export async function getCollection(key: CollectionKey): Promise<AdminItem[]> {
-  const rows = await delegate(key).findMany({ orderBy: [{ position: "asc" }, { id: "asc" }] });
-  return rows.map((row) => rowToItem(key, row));
+function getItem(key: CollectionKey, id: string): AdminItem | undefined {
+  const def = COLLECTIONS[key];
+  const row = getDb().prepare(`SELECT * FROM ${def.table} WHERE id = ?`).get(id) as Row | undefined;
+  return row ? rowToItem(def, row) : undefined;
 }
 
-async function getItem(key: CollectionKey, id: string): Promise<AdminItem | undefined> {
-  const row = await delegate(key).findUnique({ where: { id } });
-  return row ? rowToItem(key, row) : undefined;
-}
-
-export async function getFoodOptions(): Promise<FoodOptions> {
-  const rows = await prisma.foodOption.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }] });
+export function getFoodOptions(): FoodOptions {
+  const rows = getDb().prepare("SELECT type, value FROM food_options ORDER BY position, id").all() as {
+    type: FoodOptionKey;
+    value: string;
+  }[];
   const options: FoodOptions = { wilayah: [], kategori: [], penyajian: [] };
-  for (const row of rows) options[row.type as FoodOptionKey]?.push(row.value);
+  for (const row of rows) options[row.type]?.push(row.value);
   return options;
 }
 
-export async function getSettings(): Promise<Settings> {
-  const rows = await prisma.siteSetting.findMany();
+export function getSettings(): Settings {
+  const rows = getDb().prepare("SELECT key, value FROM site_settings").all() as { key: string; value: string }[];
   const stored = Object.fromEntries(rows.map((r) => [r.key, r.value]));
   // pengaturan yang belum ada diisi data awal, sama seperti SaguStore.load() di UTS
   return { ...DEFAULT_DATA.settings, ...stored };
@@ -81,78 +84,81 @@ export async function getSettings(): Promise<Settings> {
 // seluruh data website, dipakai halaman utama dan dashboard.
 // withStats: true hanya untuk dashboard admin (rekap jawaban quiz ikut ditempel ke tiap soal).
 // export JSON tidak memakainya, supaya file export tetap bisa di-import lagi.
-export async function getSaguData(opts: { withStats?: boolean } = {}): Promise<SaguData> {
-  await ensureSeeded();
-  const [aboutCards, processingSteps, foods, regions, facts, quizzes, foodOptions, settings] = await Promise.all([
-    getCollection("aboutCards"),
-    getCollection("processingSteps"),
-    getCollection("foods"),
-    getCollection("regions"),
-    getCollection("facts"),
-    getCollection("quizzes"),
-    getFoodOptions(),
-    getSettings(),
-  ]);
-
-  const stats = opts.withStats ? await getQuizStats() : {};
-  const quizzesWithStats = opts.withStats
-    ? quizzes.map((q) => ({ ...q, ...(stats[q.id] ?? { benar: 0, salah: 0, benarPertama: 0, pengunjung: 0 }) }))
-    : quizzes;
+export function getSaguData(opts: { withStats?: boolean } = {}): SaguData {
+  let quizzes = getCollection("quizzes");
+  if (opts.withStats) {
+    const stats = getQuizStats();
+    quizzes = quizzes.map((q) => ({ ...q, ...(stats[q.id] ?? { benar: 0, salah: 0, benarPertama: 0, pengunjung: 0 }) }));
+  }
 
   return {
-    aboutCards: aboutCards as unknown as SaguData["aboutCards"],
-    processingSteps: processingSteps as unknown as SaguData["processingSteps"],
-    foods: foods as unknown as SaguData["foods"],
-    foodOptions,
-    regions: regions as unknown as SaguData["regions"],
-    facts: facts as unknown as SaguData["facts"],
-    quizzes: quizzesWithStats as unknown as SaguData["quizzes"],
-    settings,
+    aboutCards: getCollection("aboutCards") as unknown as SaguData["aboutCards"],
+    processingSteps: getCollection("processingSteps") as unknown as SaguData["processingSteps"],
+    foods: getCollection("foods") as unknown as SaguData["foods"],
+    foodOptions: getFoodOptions(),
+    regions: getCollection("regions") as unknown as SaguData["regions"],
+    facts: getCollection("facts") as unknown as SaguData["facts"],
+    quizzes: quizzes as unknown as SaguData["quizzes"],
+    settings: getSettings(),
   };
 }
 
 // riwayat aktivitas
 
-export async function logActivity(action: string, module: string, detail: string) {
-  await prisma.activityLog.create({ data: { action, module, detail } });
-
+export function logActivity(action: string, module: string, detail: string) {
+  const db = getDb();
+  db.prepare("INSERT INTO activity_log (action, module, detail, created_at) VALUES (?, ?, ?, ?)").run(
+    action,
+    module,
+    detail,
+    new Date().toISOString(),
+  );
   // simpan 30 catatan terakhir saja
-  const keep = await prisma.activityLog.findMany({ orderBy: { id: "desc" }, take: MAX_ACTIVITY, select: { id: true } });
-  await prisma.activityLog.deleteMany({ where: { id: { notIn: keep.map((r) => r.id) } } });
+  db.prepare(
+    "DELETE FROM activity_log WHERE id NOT IN (SELECT id FROM activity_log ORDER BY id DESC LIMIT ?)",
+  ).run(MAX_ACTIVITY);
 }
 
-export async function getActivity(limit = 8): Promise<ActivityLog[]> {
-  const rows = await prisma.activityLog.findMany({ orderBy: { id: "desc" }, take: limit });
-  return rows.map((r) => ({ id: r.id, action: r.action, module: r.module, detail: r.detail, time: r.createdAt.toISOString() }));
+export function getActivity(limit = 8): ActivityLog[] {
+  const rows = getDb()
+    .prepare("SELECT id, action, module, detail, created_at FROM activity_log ORDER BY id DESC LIMIT ?")
+    .all(limit) as { id: number; action: string; module: string; detail: string; created_at: string }[];
+  return rows.map((r) => ({ id: r.id, action: r.action, module: r.module, detail: r.detail, time: r.created_at }));
 }
 
-export async function clearActivity() {
-  await prisma.activityLog.deleteMany();
+export function clearActivity() {
+  getDb().prepare("DELETE FROM activity_log").run();
 }
 
 // tambah, ubah, hapus, urutkan
 
-export async function createItem(key: CollectionKey, input: unknown): Promise<AdminItem> {
+export function createItem(key: CollectionKey, input: unknown): AdminItem {
   const def = COLLECTIONS[key];
   if (def.noAdd) throw new ApiError(403, "Menu ini tidak bisa menambah data.");
 
   const values = persistImages(cleanValues(key, input));
-  const { _max } = await delegate(key).aggregate({ _max: { position: true } });
+  const db = getDb();
   const item: AdminItem = { id: uid(def.prefix), ...values };
 
-  await delegate(key).create({ data: { ...item, position: (_max.position ?? -1) + 1 } });
+  const { next } = db.prepare(`SELECT COALESCE(MAX(position), -1) + 1 AS next FROM ${def.table}`).get() as { next: number };
+  insertItem(db, def, item, next);
 
-  await logActivity("Tambah", def.title, `${itemLabel(item)} ditambahkan`);
+  logActivity("Tambah", def.title, `${itemLabel(item)} ditambahkan`);
   return item;
 }
 
-export async function updateItem(key: CollectionKey, id: string, input: unknown): Promise<AdminItem> {
+export function updateItem(key: CollectionKey, id: string, input: unknown): AdminItem {
   const def = COLLECTIONS[key];
-  const old = await getItem(key, id);
+  const old = getItem(key, id);
   if (!old) throw new ApiError(404, "Data ini sudah tidak ada, mungkin sudah dihapus.");
 
   const values = persistImages(cleanValues(key, input));
-  await delegate(key).update({ where: { id }, data: values });
+  const sets = def.fields.map((f) => `${f.column} = @${f.column}`).join(", ");
+  const params: Row = { id };
+  for (const f of def.fields) {
+    params[f.column] = f.kind === "list" ? JSON.stringify(values[f.prop]) : values[f.prop];
+  }
+  getDb().prepare(`UPDATE ${def.table} SET ${sets} WHERE id = @id`).run(params);
 
   // gambar lama yang sudah diganti tidak perlu disimpan lagi
   for (const f of def.fields) {
@@ -160,85 +166,82 @@ export async function updateItem(key: CollectionKey, id: string, input: unknown)
   }
 
   const item: AdminItem = { ...old, ...values };
-  await logActivity("Ubah", def.title, `${itemLabel(item)} diperbarui`);
+  logActivity("Ubah", def.title, `${itemLabel(item)} diperbarui`);
   return item;
 }
 
-export async function deleteItem(key: CollectionKey, id: string) {
+export function deleteItem(key: CollectionKey, id: string) {
   const def = COLLECTIONS[key];
   if (def.noDelete) throw new ApiError(403, "Data di menu ini tidak bisa dihapus.");
 
-  const old = await getItem(key, id);
+  const old = getItem(key, id);
   if (!old) throw new ApiError(404, "Data ini sudah tidak ada, mungkin sudah dihapus.");
 
-  await delegate(key).delete({ where: { id } });
+  getDb().prepare(`DELETE FROM ${def.table} WHERE id = ?`).run(id);
   // rekaman jawaban soal yang dihapus ikut dibersihkan
-  if (key === "quizzes") await prisma.quizAnswer.deleteMany({ where: { quizId: id } });
+  if (key === "quizzes") getDb().prepare("DELETE FROM quiz_answers WHERE quiz_id = ?").run(id);
   for (const f of def.fields) removeUpload(old[f.prop]);
-  await logActivity("Hapus", def.title, `${itemLabel(old)} dihapus`);
+  logActivity("Hapus", def.title, `${itemLabel(old)} dihapus`);
 }
 
 // tukar posisi dengan data di atas / bawahnya (tombol naik / turun)
-export async function moveItem(key: CollectionKey, id: string, direction: "up" | "down"): Promise<AdminItem[]> {
+export function moveItem(key: CollectionKey, id: string, direction: "up" | "down"): AdminItem[] {
   const def = COLLECTIONS[key];
   if (!def.reorder) throw new ApiError(403, "Urutan menu ini tidak bisa diubah.");
 
-  const items = await getCollection(key);
+  const db = getDb();
+  const items = getCollection(key);
   const index = items.findIndex((x) => x.id === id);
   const target = direction === "up" ? index - 1 : index + 1;
   if (index < 0 || target < 0 || target >= items.length) return items;
 
   [items[index], items[target]] = [items[target], items[index]];
-  await prisma.$transaction(
-    items.map((item, position) => delegate(key).update({ where: { id: item.id }, data: { position } }) as never),
-  );
+  const setPosition = db.prepare(`UPDATE ${def.table} SET position = ? WHERE id = ?`);
+  db.transaction(() => items.forEach((item, position) => setPosition.run(position, item.id)))();
 
-  await logActivity("Urutkan", def.title, `${itemLabel(items[target])} dipindah ke posisi ${target + 1}`);
+  logActivity("Urutkan", def.title, `${itemLabel(items[target])} dipindah ke posisi ${target + 1}`);
   return items;
 }
 
 // pengaturan website & opsi dropdown
 
-export async function updateSettings(input: unknown): Promise<Settings> {
+export function updateSettings(input: unknown): Settings {
   const values = persistImages(cleanSettings(input)) as Partial<Settings>;
-  const old = await getSettings();
+  const old = getSettings();
+  const db = getDb();
 
-  await prisma.$transaction(
-    SETTINGS_KEYS.map(({ key }) =>
-      prisma.siteSetting.upsert({
-        where: { key },
-        update: { value: values[key] ?? "" },
-        create: { key, value: values[key] ?? "" },
-      }),
-    ),
-  );
+  const save = db.prepare("INSERT INTO site_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value");
+  db.transaction(() => {
+    for (const { key } of SETTINGS_KEYS) save.run(key, values[key] ?? "");
+  })();
 
   for (const { key } of SETTINGS_KEYS) {
     if (old[key] !== values[key]) removeUpload(old[key]);
   }
 
-  await logActivity("Ubah", "Pengaturan", "Pengaturan website diperbarui");
+  logActivity("Ubah", "Pengaturan", "Pengaturan website diperbarui");
   return getSettings();
 }
 
 // tambah pilihan dropdown baru. kalau sudah ada (beda huruf besar kecil saja)
 // pilihan lama yang dipakai, jadi tidak ada duplikat
-export async function addFoodOption(
+export function addFoodOption(
   type: FoodOptionKey,
   input: unknown,
-): Promise<{ value: string; created: boolean; options: FoodOptions }> {
+): { value: string; created: boolean; options: FoodOptions } {
   const text = String(input ?? "").trim().replace(/\s+/g, " ");
   if (!text) throw new ApiError(400, "Isian tidak boleh kosong.");
 
-  const existing = (await getFoodOptions())[type].find((v) => v.toLowerCase() === text.toLowerCase());
-  if (existing) return { value: existing, created: false, options: await getFoodOptions() };
+  const existing = getFoodOptions()[type].find((v) => v.toLowerCase() === text.toLowerCase());
+  if (existing) return { value: existing, created: false, options: getFoodOptions() };
 
-  const { _max } = await prisma.foodOption.aggregate({ where: { type }, _max: { position: true } });
-  await prisma.foodOption.create({ data: { type, value: text, position: (_max.position ?? -1) + 1 } });
+  const db = getDb();
+  const { next } = db.prepare("SELECT COALESCE(MAX(position), -1) + 1 AS next FROM food_options WHERE type = ?").get(type) as { next: number };
+  db.prepare("INSERT INTO food_options (type, value, position) VALUES (?, ?, ?)").run(type, text, next);
 
   const label = type === "penyajian" ? "jenis penyajian" : type;
-  await logActivity("Tambah", "Kuliner Sagu", `Opsi ${label} "${text}" ditambahkan`);
-  return { value: text, created: true, options: await getFoodOptions() };
+  logActivity("Tambah", "Kuliner Sagu", `Opsi ${label} "${text}" ditambahkan`);
+  return { value: text, created: true, options: getFoodOptions() };
 }
 
 // export, import, reset
@@ -288,36 +291,38 @@ function normalizeImport(raw: unknown): SaguData {
   );
 
   const settings = { ...DEFAULT_DATA.settings, ...((source.settings as object) ?? {}) } as Settings;
-  data.settings = persistImages(Object.fromEntries(SETTINGS_KEYS.map(({ key }) => [key, String(settings[key] ?? "")])));
+  data.settings = persistImages(
+    Object.fromEntries(SETTINGS_KEYS.map(({ key }) => [key, String(settings[key] ?? "")])),
+  );
 
   return data as unknown as SaguData;
 }
 
-export async function exportData(): Promise<SaguData> {
-  await logActivity("Export", "Data", "Seluruh konten diekspor ke JSON");
+export function exportData(): SaguData {
+  logActivity("Export", "Data", "Seluruh konten diekspor ke JSON");
   return getSaguData();
 }
 
-export async function importData(raw: unknown, fileName: string): Promise<SaguData> {
+export function importData(raw: unknown, fileName: string): SaguData {
   // normalizeImport dijalankan dulu: file JSON yang rusak ditolak sebelum data lama disentuh
-  await replaceAllData(normalizeImport(raw));
-  const data = await getSaguData({ withStats: true });
+  replaceAllData(getDb(), normalizeImport(raw));
+  const data = getSaguData({ withStats: true });
   pruneUploads(JSON.stringify(data));
-  await logActivity("Import", "Data", `Konten diimpor dari ${fileName}`);
+  logActivity("Import", "Data", `Konten diimpor dari ${fileName}`);
   return data;
 }
 
-export async function resetData(): Promise<SaguData> {
-  await replaceAllData(DEFAULT_DATA);
-  const data = await getSaguData({ withStats: true });
+export function resetData(): SaguData {
+  replaceAllData(getDb(), DEFAULT_DATA);
+  const data = getSaguData({ withStats: true });
   pruneUploads(JSON.stringify(data));
-  await logActivity("Reset", "Database", "Data dikembalikan ke kondisi awal");
+  logActivity("Reset", "Database", "Data dikembalikan ke kondisi awal");
   return data;
 }
 
+// rekaman jawaban quiz
 
-// Rekaman jawaban
-export async function recordQuizAnswer(input: unknown) {
+export function recordQuizAnswer(input: unknown): { isCorrect: boolean } {
   const body = (input ?? {}) as Record<string, unknown>;
   const quizId = String(body.quizId ?? "");
   const visitorId = String(body.visitorId ?? "").slice(0, 64);
@@ -327,27 +332,29 @@ export async function recordQuizAnswer(input: unknown) {
   if (!visitorId) throw new ApiError(400, "ID pengunjung kosong.");
   if (!["A", "B", "C", "D"].includes(chosen)) throw new ApiError(400, "Jawaban harus A, B, C, atau D.");
 
-  // benar/salah dihitung di SERVER dari kunci jawaban, bukan dipercaya dari browser
-  const quiz = await prisma.quiz.findUnique({ where: { id: quizId } });
+  // benar/salah dihitung di server dari kunci jawaban, bukan dipercaya dari browser
+  const quiz = getItem("quizzes", quizId);
   if (!quiz) throw new ApiError(404, "Soal tidak ditemukan.");
 
   const isCorrect = quiz.correct === chosen;
-  await prisma.quizAnswer.create({ data: { quizId, visitorId, chosen, isCorrect, attempt } });
+  getDb()
+    .prepare("INSERT INTO quiz_answers (quiz_id, visitor_id, chosen, is_correct, attempt) VALUES (?, ?, ?, ?, ?)")
+    .run(quizId, visitorId, chosen, isCorrect ? 1 : 0, attempt);
   return { isCorrect };
 }
 
-export async function getQuizStats(): Promise<Record<string, QuizStat>> {
-  const [perJawaban, pertama, unik] = await Promise.all([
-    prisma.quizAnswer.groupBy({ by: ["quizId", "isCorrect"], _count: { _all: true } }),
-    prisma.quizAnswer.groupBy({ by: ["quizId"], where: { isCorrect: true, attempt: 1 }, _count: { _all: true } }),
-    prisma.quizAnswer.groupBy({ by: ["quizId", "visitorId"] }),
-  ]);
-
-  const stats: Record<string, QuizStat> = {};
-  const ambil = (id: string) => (stats[id] ??= { quizId: id, benar: 0, salah: 0, benarPertama: 0, pengunjung: 0 });
-
-  for (const r of perJawaban) ambil(r.quizId)[r.isCorrect ? "benar" : "salah"] = r._count._all;
-  for (const r of pertama) ambil(r.quizId).benarPertama = r._count._all;
-  for (const r of unik) ambil(r.quizId).pengunjung++;
-  return stats;
+// rekap per soal: jumlah benar, salah, benar di percobaan pertama, dan pengunjung unik
+export function getQuizStats(): Record<string, QuizStat> {
+  const rows = getDb()
+    .prepare(
+      `SELECT quiz_id AS quizId,
+              SUM(is_correct = 1) AS benar,
+              SUM(is_correct = 0) AS salah,
+              SUM(is_correct = 1 AND attempt = 1) AS benarPertama,
+              COUNT(DISTINCT visitor_id) AS pengunjung
+       FROM quiz_answers
+       GROUP BY quiz_id`,
+    )
+    .all() as QuizStat[];
+  return Object.fromEntries(rows.map((r) => [r.quizId, r]));
 }

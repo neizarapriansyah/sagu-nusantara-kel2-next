@@ -6,12 +6,13 @@ import type { CollectionKey, FoodOptionKey, Settings } from "@/lib/types";
 type FieldKind = "string" | "list" | "number";
 
 export type CollectionField = {
-  prop: string; // nama properti di objek, sama dengan tipe di lib/types.ts dan nama field di schema.prisma
-  kind: FieldKind;
+  prop: string; // nama properti di objek (sama dengan tipe di lib/types.ts)
+  column: string; // nama kolom di tabel
+  kind: FieldKind; // list disimpan sebagai teks JSON
 };
 
 export type CollectionDef = {
-  model: string; // nama model Prisma (huruf kecil di depan, seperti prisma.food)
+  table: string;
   title: string; // nama menu, juga dicatat di riwayat aktivitas
   prefix: string; // awalan id data baru
   noAdd?: boolean;
@@ -20,19 +21,19 @@ export type CollectionDef = {
   fields: CollectionField[];
 };
 
-const str = (prop: string): CollectionField => ({ prop, kind: "string" });
-const list = (prop: string): CollectionField => ({ prop, kind: "list" });
-const num = (prop: string): CollectionField => ({ prop, kind: "number" });
+const str = (prop: string, column = prop): CollectionField => ({ prop, column, kind: "string" });
+const list = (prop: string): CollectionField => ({ prop, column: prop, kind: "list" });
+const num = (prop: string): CollectionField => ({ prop, column: prop, kind: "number" });
 
 export const COLLECTIONS: Record<CollectionKey, CollectionDef> = {
   aboutCards: {
-    model: "aboutCard",
+    table: "about_cards",
     title: "Tentang Sagu",
     prefix: "ab",
     fields: [str("title"), str("image"), str("description")],
   },
   processingSteps: {
-    model: "processingStep",
+    table: "processing_steps",
     title: "Proses Pengolahan",
     prefix: "st",
     reorder: true,
@@ -41,14 +42,14 @@ export const COLLECTIONS: Record<CollectionKey, CollectionDef> = {
     fields: [str("title"), str("icon"), str("image"), str("description")],
   },
   foods: {
-    model: "food",
+    table: "foods",
     title: "Kuliner Sagu",
     prefix: "fd",
     fields: [
       str("name"),
       str("region"),
       str("category"),
-      str("servingType"),
+      str("servingType", "serving_type"),
       str("image"),
       str("description"),
       list("ingredients"),
@@ -58,12 +59,12 @@ export const COLLECTIONS: Record<CollectionKey, CollectionDef> = {
     ],
   },
   regions: {
-    model: "region",
+    table: "regions",
     title: "Persebaran",
     prefix: "rg",
     fields: [
       str("name"),
-      str("mapIcon"),
+      str("mapIcon", "map_icon"),
       str("image"),
       str("description"),
       list("foods"),
@@ -71,21 +72,21 @@ export const COLLECTIONS: Record<CollectionKey, CollectionDef> = {
     ],
   },
   facts: {
-    model: "fact",
+    table: "facts",
     title: "Fakta Menarik",
     prefix: "fc",
     fields: [str("text"), str("image"), num("likes"), num("dislikes")],
   },
   quizzes: {
-    model: "quiz",
+    table: "quizzes",
     title: "Quiz",
     prefix: "qz",
     fields: [
       str("question"),
-      str("optionA"),
-      str("optionB"),
-      str("optionC"),
-      str("optionD"),
+      str("optionA", "option_a"),
+      str("optionB", "option_b"),
+      str("optionC", "option_c"),
+      str("optionD", "option_d"),
       str("correct"),
     ],
   },
